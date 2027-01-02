@@ -537,17 +537,17 @@ The Dashboard shall show a donut chart of expenses by category for the selected 
 
 #### FR-DASH-05 Weekly income vs expense in the selected month
 
-The Dashboard shall show a grouped bar chart of weekly income versus expense for the weeks inside the selected month. Weeks start on Sunday. The chart has 4 to 5 bars.
+Weeks are split by date: 1–7, 8–14, 15–21, and 22 to the end of the month. The chart always has 4 bars, labeled by date range (for example "22–31")
 
 **Acceptance criteria**
 
-- Given an onboarded user on Dashboard, when the page loads, then a grouped bar chart shows income and expense for each Sunday-start week inside the selected month.
-- Given a selected month, when the chart is shown, then it contains 4 or 5 week bars, matching the Sunday-start weeks that fall in that month.
+- Given an onboarded user on Dashboard, when the page loads, then a grouped bar chart shows income and expense for each date-based week (1–7, 8–14, 15–21, 22–28, 22–end) inside the selected month.
+- Given a selected month, when the chart is shown, then it always contains exactly 4 bars, in every month.
 - Given a week in the selected month with no transactions, when the chart is shown, then that week appears as zero rather than being omitted.
 - Checklist: the chart uses IDR amounts.
 - Checklist: initial balance is not included in the chart.
 - Checklist: only transactions dated in the selected month are included in that month’s week bars.
-- Checklist: each week starts on Sunday and ends on Saturday. The API contract documents this week rule.
+- Checklist: week number = min(ceil(day of month / 7), 4). The API contract documents this week rule.
 
 ### 5.6 Transactions
 
@@ -749,7 +749,7 @@ Capture and quota errors shall use the English copy below. Messages are short, c
 | NFR-SEC-01 | Passwords are hashed with bcrypt. Passwords longer than 72 UTF-8 bytes are rejected. | Checklist: stored password values are bcrypt hashes. Plaintext passwords are not stored or logged. Given a password longer than 72 UTF-8 bytes, when it is submitted, then it is rejected. |
 | NFR-SEC-02 | Sessions are stored in the database and sent as the `nabu_session` cookie. Auth is built in-house, without an auth library. Session lifetime is 30 days. | Checklist: session records live in PostgreSQL. The session cookie is named `nabu_session` and is `HttpOnly`. No third-party auth library is used. Given a session older than 30 days, when it is used, then it is rejected. |
 | NFR-SEC-03 | Email verification and password-reset tokens are single-use and expire. Verification tokens expire after 24 hours. Reset tokens expire after 30 minutes. | Given a used or expired token, when it is submitted, then it is rejected. Given a successful use, when the same token is submitted again, then it is rejected. Given a verification token older than 24 hours, or a reset token older than 30 minutes, when it is submitted, then it is rejected. |
-| NFR-SEC-04 | Every API endpoint has rate limiting and input validation. | Checklist: each documented `/api` endpoint validates input and applies a rate limit. Invalid input returns a 4xx error. Excess traffic returns a rate-limit error. Text input longer than 1000 characters is rejected. Receipt images must be JPG, JPEG, PNG, or WEBP and at most 5 MB. PDFs must be at most 5 MB and 1 page. Display name is required and cannot be only spaces. |
+| NFR-SEC-04 | Every API endpoint has rate limiting and input validation. | Checklist: each documented `/api` endpoint validates input and applies a rate limit. Invalid input returns a 4xx error. Excess traffic returns a rate-limit error. Text input longer than 1000 characters is rejected. Receipt images must be JPG, JPEG, PNG, or WEBP and at most 5 MB. PDFs must be at most 5 MB and 1 page. Display name is required and cannot be only spaces. Profile name longer than 100 characters is rejected |
 | NFR-SEC-05 | Data is isolated per user. | Given two users, when either user calls list, read, update, or delete APIs, then only that user’s rows, initial balance, and profile data are returned or changed. |
 | NFR-SEC-06 | Session cookies are suitable for a same-domain web app. | Checklist: the `nabu_session` cookie uses `HttpOnly`, `Secure`, and `SameSite=Lax`, and those attributes are documented in the API contract. |
 | NFR-SEC-07 | App API endpoints reject callers who are not logged in, whose email is not verified, or who have not saved an initial balance. | Given any of those three states, when an app API endpoint is called, then the request is rejected and no private app data is returned. |
@@ -784,7 +784,7 @@ Capture and quota errors shall use the English copy below. Messages are short, c
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| NFR-ARC-01 | The API contract (endpoint list, request, response) is documented and stable. | Checklist: a contract document lists every `/api` endpoint with method, path, auth requirement, verification requirement, initial-balance requirement, request shape, and response shape. The contract includes the initial-balance setup endpoint and states that the value cannot be updated later. The contract documents `nabu_session`, the 30-day session lifetime, 24-hour verification tokens, 30-minute reset tokens, 1000-character text input, JPG / JPEG / PNG / WEBP receipt images up to 5 MB, PDFs up to 5 MB and 1 page, description-only search, page sizes 10 / 25 / 50 with default 10, Sunday-start weeks on the Dashboard chart, GMT+8 quota reset, and browser-timezone “today” for the spending widget and AI default dates. Breaking changes are not made without a contract update. |
+| NFR-ARC-01 | The API contract (endpoint list, request, response) is documented and stable. | Checklist: a contract document lists every `/api` endpoint with method, path, auth requirement, verification requirement, initial-balance requirement, request shape, and response shape. The contract includes the initial-balance setup endpoint and states that the value cannot be updated later. The contract documents `nabu_session`, the 30-day session lifetime, 24-hour verification tokens, 30-minute reset tokens, 1000-character text input, JPG / JPEG / PNG / WEBP receipt images up to 5 MB, PDFs up to 5 MB and 1 page, description-only search, page sizes 10 / 25 / 50 with default 10, date-based weeks (1–7, 8–14, 15–21, 22–28, 22–end) on the Dashboard chart, GMT+8 quota reset, and browser-timezone “today” for the spending widget and AI default dates. Breaking changes are not made without a contract update. |
 | NFR-ARC-02 | All business logic lives in the Express backend. The Next.js frontend is presentation only. | Checklist: quota enforcement, GMT+8 quota-day calculation, auth, validation, initial-balance rules, balance math, category rules, and persistence are implemented in `api/`. `web/` does not contain a second copy of those rules as the source of truth. Browser timezone is used only for display rules that this PRD assigns to the browser. |
 | NFR-ARC-03 | All Express routes use the `/api` prefix. | Checklist: every backend HTTP route is under `/api`. |
 
@@ -890,12 +890,12 @@ The API contract shall document, at minimum:
 - For each app endpoint: reject unauthenticated, unverified, and not-yet-onboarded callers.
 - Text input maximum 1000 characters; receipt images JPG, JPEG, PNG, or WEBP up to 5 MB; PDF up to 5 MB and 1 page.
 - Dashboard balance response: cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month.
-- Dashboard weekly chart: income versus expense for the Sunday-start weeks inside the selected month, 4 to 5 bars.
+- Dashboard weekly chart: income versus expense for the date-based weeks (1–7, 8–14, 15–21, 22–28, 22–end) inside the selected month, always 4 bars.
 - Daily spending widget: “today” uses the browser timezone.
 - AI confirmation: a missing date defaults to today in the browser timezone.
 - Transaction list: description-only search; page sizes 10, 25, and 50; default 10; totals of income, expense, and difference for the full filtered result.
 - Quota behavior: count on forward to Groq; do not count pre-Groq rejection; enforce 50 under concurrency; reset at 00:00 GMT+8 on the backend.
-- Settings profile update: name only. Name is required, cannot be only spaces, and has no product maximum length.
+- Settings profile update: name only. Name is required, cannot be only spaces, and has no product maximum length. The backend enforces a technical limit of 100 characters to prevent abuse
 - User-facing capture and quota errors use the copy in FR-UI-03.
 
 Exact paths and payload fields remain to be written in the contract.
@@ -937,7 +937,7 @@ Nabu v1.0.0 must run without paid plans. Limits below were checked against publi
 | Receipt image size | 5 MB | Rejected before Groq; does not consume quota |
 | PDF size | 5 MB | Rejected before Groq; does not consume quota |
 | PDF length | 1 page | Rejected before Groq; does not consume quota |
-| Display name length | No product maximum | Name is required and cannot be only spaces |
+| Display name length | No product maximum; backend technical limit 100 characters | Name is required and cannot be only spaces |
 | Receipt files per AI input | 1 | Image, camera photo, or PDF |
 | Transaction page sizes | 10, 25, 50 | Default 10 |
 | Wallets | 1 | Single balance |
@@ -1063,7 +1063,7 @@ The Nabu repository is public. Standard GitHub-hosted runners in a public reposi
 | R9 | Informal Indonesian amounts (`15rb`, `20rb`) are parsed incorrectly. | Wrong IDR amounts on the confirmation screen. | Confirmation is mandatory. Amount is editable. Backend rejects amounts that are not positive integers on save. |
 | R10 | Session or token handling bugs leak another user’s data. | Privacy and integrity failure. | Database sessions, `nabu_session` cookie with `HttpOnly`, `Secure`, and `SameSite=Lax`, per-user query filters, and API tests for cross-user access. App APIs also reject unverified and not-yet-onboarded callers. |
 | R11 | In-browser OCR is slow or too heavy on a low-end phone. | Receipt capture misses the response-time target, or OCR fails. | Measure p95 on a phone browser. If OCR fails, the UI shows only the FR-UI-03 message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. |
-| R12 | Salah input saldo awal tidak bisa dikoreksi. | A wrong starting balance permanently skews the user’s cumulative balance. | This risk is known and accepted for v1.0.0. Initial balance is saved once and cannot be changed. Setup validation still rejects negative, decimal, and empty values. |
+| R12 | Initial balance entered incorrectly cannot be corrected. | A wrong starting balance permanently skews the user’s cumulative balance. | This risk is known and accepted for v1.0.0. Initial balance is saved once and cannot be changed. Setup validation still rejects negative, decimal, and empty values. |
 
 ---
 
@@ -1097,7 +1097,7 @@ v1.0.0 may be tagged only when all of the following are true:
 10. AI results always open the confirmation screen when at least one transaction is found. Missing dates default to today in the browser timezone. Missing descriptions must be filled before save. Each item can be edited or deleted without a draft-delete dialog. Save writes only remaining items, and writes nothing if any remaining item is invalid. If AI finds no transactions, the UI shows the FR-UI-03 message and saves nothing.
 11. The backend counts 1 quota unit when it forwards a Text or Receipt input to Groq, including Groq failure and later confirmation cancel. Pre-Groq rejection, including failed or empty browser OCR, does not count. The backend rejects a 51st counted input of the GMT+8 day, including under parallel requests. Quota reset at 00:00 GMT+8 does not depend on browser timezone. The UI shows the FR-UI-03 quota message and does not show remaining quota.
 12. AI or OCR failure shows only the matching FR-UI-03 message. The Text tab and manual input remain available as usual, with no extra fallback flow.
-13. Dashboard month view shows cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month; income and expense with previous-month comparison; daily spending limit / safe to spend using the browser timezone for “today”; category donut; and weekly income versus expense for the Sunday-start weeks inside the selected month, with 4 to 5 bars. If the selected month has no transactions, only the income and expense cards are 0.
+13. Dashboard month view shows cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month; income and expense with previous-month comparison; daily spending limit / safe to spend using the browser timezone for “today”; category donut; and weekly income versus expense for the date-based weeks (1–7, 8–14, 15–21, 22–28, 29-end) inside the selected month, with 4 to 5 bars. If the selected month has no transactions, only the income and expense cards are 0.
 14. Daily spending limit can be set from the Dashboard widget and from Settings, and both stay in sync.
 15. Transactions supports description-only search, date / type / category filters, sort by date and amount, filtered totals of income, expense, and difference, numbered pagination, page sizes 10 / 25 / 50 with default 10, bulk delete with confirmation, manual add, edit in the same side panel, and single delete of a saved transaction with confirmation. Initial balance does not appear in the table or in those totals.
 16. Settings supports profile name edit with a name-initials avatar, password change, daily spending limit, and permanent account deletion after password confirmation. Name is required, cannot be only spaces, has no product maximum length, and is truncated with an ellipsis in the UI when needed. Avatar initials follow FR-SET-01.
@@ -1124,7 +1124,7 @@ Closed in this revision:
 
 - Receipt image types are closed: JPG, JPEG, PNG, and WEBP.
 - PDF limits are closed: 5 MB and 1 page.
-- Dashboard week start is closed: weeks start on Sunday.
+- Dashboard week start is closed: date-based weeks (1–7, 8–14, 15–21, 22–28, 22–end).
 - Display-name length is closed: no product maximum. The name is required and cannot be only spaces. Long names are truncated with an ellipsis in the UI.
 - Avatar initials are closed: first letter of the first two words, in capitals; one letter if the name has one word.
 - Capture and quota error copy is closed in FR-UI-03.

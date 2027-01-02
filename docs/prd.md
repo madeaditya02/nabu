@@ -3,7 +3,7 @@
 **Product:** Nabu  
 **Document type:** Product Requirements Document (PRD)  
 **Release:** v1.0.0 only  
-**UI language:** English  
+**UI language:** English, with the eight built-in category names kept in Indonesian  
 **Currency:** Indonesian Rupiah (IDR) only  
 **Status:** Agreed scope for v1.0.0
 
@@ -31,7 +31,7 @@ This document describes only the v1.0.0 release. Features, versions, and plans o
 
 ### 1.1 Summary
 
-Nabu is a web-based personal finance tracker. A signed-in user records money movement by typing a free-text sentence or by submitting a receipt photo, a photo taken with a phone camera, or a PDF / e-receipt. The system extracts one or more transactions, shows them on a confirmation screen, and saves them only after the user reviews and, if needed, corrects each item.
+Nabu is a web-based personal finance tracker. After registration, email verification, and a one-time initial balance setup, a signed-in user records money movement by typing a free-text sentence or by submitting a receipt photo, a photo taken with a phone camera, or a PDF / e-receipt. The system extracts one or more transactions, shows them on a confirmation screen, and saves them only after the user reviews and, if needed, corrects each item.
 
 Nabu keeps a single balance in IDR, uses a fixed set of built-in categories, and presents monthly dashboard figures, a transaction table, and account settings. The product is designed to run at zero cost on free-tier services.
 
@@ -49,6 +49,7 @@ Nabu addresses this by making capture as short as writing a sentence or photogra
 - Confirm before save: AI output is never written to the ledger until the user confirms it.
 - Correctable results: every extracted item can be edited or removed before save.
 - Single ledger: one balance, IDR only, built-in categories only.
+- One-time starting point: initial balance is set once after verification and is not a transaction.
 - Zero cost: the product must stay within free-tier limits of the chosen services.
 - Backend owns business logic: the Next.js app is presentation only; Express owns all business rules.
 
@@ -60,16 +61,17 @@ Nabu addresses this by making capture as short as writing a sentence or photogra
 
 | ID | Goal |
 | --- | --- |
-| G1 | Let a verified user record one or more transactions from free text in a single submission. |
-| G2 | Let a verified user record transactions from one receipt image, a phone-camera photo, or one PDF / e-receipt. |
+| G1 | Let an onboarded user record one or more transactions from free text in a single submission. |
+| G2 | Let an onboarded user record transactions from one receipt image, a phone-camera photo, or one PDF / e-receipt. |
 | G3 | Always show AI results on a confirmation screen where each item can be edited or deleted before save. |
 | G4 | Keep capture fast enough that daily logging stays practical. |
-| G5 | Give the user a monthly view of balance, income, expense, daily spending limit, category spend, and a four-week income-versus-expense chart. |
+| G5 | Give the user a monthly view of cumulative balance, income, expense, daily spending limit, category spend, and a four-week income-versus-expense chart. |
 | G6 | Let the user search, filter, sort, paginate, add, edit, and delete transactions, including bulk delete. |
 | G7 | Protect accounts with email-and-password auth, mandatory email verification, password reset, hashed passwords, database sessions, and per-user data isolation. |
-| G8 | Enforce a backend quota of 50 AI inputs per user per calendar day. |
+| G8 | Enforce a backend quota of 50 AI inputs per user per calendar day, including under parallel requests. |
 | G9 | Ship v1.0.0 on free tiers only, with no paid plan required for the agreed scope. |
 | G10 | Document a stable API contract and keep all business logic in the Express backend. |
+| G11 | Require a one-time initial balance after email verification, before the user can use app pages. |
 
 ### 2.2 Non-goals
 
@@ -83,9 +85,10 @@ The following are out of scope for v1.0.0:
 - Google login
 - Storing receipt images
 - Any authentication method other than email and password
-- Any UI language other than English
+- Any UI language other than English, except the eight built-in category names, which stay in Indonesian
 - Any dashboard period other than a calendar month
 - Displaying remaining AI quota to the user
+- Changing the initial balance after setup
 - Recurring transactions, budgets other than the daily spending limit, bank sync, CSV import/export, shared accounts, notifications, and native mobile apps
 
 ---
@@ -111,6 +114,7 @@ The following are out of scope for v1.0.0:
 - Photograph a receipt or e-receipt instead of typing every line.
 - See whether this month’s spending is under control.
 - Keep a simple daily spending limit so “safe to spend” is obvious.
+- Start from the cash already on hand, without turning that starting amount into a fake income row.
 
 **Frustrations**
 
@@ -120,7 +124,7 @@ The following are out of scope for v1.0.0:
 
 **Success for Raka**
 
-Raka can type `makan 15rb, bensin 20rb`, review two expense rows, fix a category if needed, and save. Later the same day, Raka can photograph a receipt, confirm the extracted items, and see the updated monthly dashboard.
+After verifying email, Raka enters an initial balance once. Raka can then type `makan 15rb, bensin 20rb`, review two expense rows, fix a category if needed, and save. Later the same day, Raka can photograph a receipt, confirm the extracted items, and see the updated monthly dashboard, including cumulative balance.
 
 ---
 
@@ -132,54 +136,61 @@ Raka can type `makan 15rb, bensin 20rb`, review two expense rows, fix a category
 | --- | --- |
 | US-AUTH-01 | As a guest, I want to register with email and password so that I can create a Nabu account. |
 | US-AUTH-02 | As a newly registered user, I want to verify my email before I can use the app so that the account is tied to an inbox I control. |
-| US-AUTH-03 | As a verified user, I want to log in with email and password so that I can access my own data. |
+| US-AUTH-03 | As a verified user, I want to log in with email and password so that I can continue setup or access my own data. |
 | US-AUTH-04 | As a signed-in user, I want to log out so that my session ends on this browser. |
 | US-AUTH-05 | As a user who forgot my password, I want a reset link by email so that I can set a new password. |
 | US-AUTH-06 | As an unverified user, I want to be blocked from app features until I verify my email. |
 
-### 4.2 Home / Input
+### 4.2 Onboarding
+
+| ID | Story |
+| --- | --- |
+| US-ONB-01 | As a newly verified user, I want to enter my initial balance once so that Nabu can track my money from a real starting point. |
+| US-ONB-02 | As a verified user who has not set an initial balance, I want to be sent to the initial-balance screen whenever I try to open the app, so that I cannot skip setup. |
+
+### 4.3 Home / Input
 
 | ID | Story |
 | --- | --- |
 | US-HOME-01 | As a guest, I want to see a landing page with product information and a call to register. |
-| US-HOME-02 | As a signed-in verified user, I want two input tabs, Text and Receipt, so that I can choose how to capture transactions. |
-| US-HOME-03 | As a signed-in verified user, I want to type a free-text sentence that may contain several transactions so that I can log more than one item at once. |
-| US-HOME-04 | As a signed-in verified user, I want to upload one photo, take a photo with my phone camera, or submit a PDF / e-receipt so that I can log spending from a receipt. |
-| US-HOME-05 | As a signed-in verified user, I want AI results to appear on a confirmation screen first so that nothing is saved until I approve it. |
-| US-HOME-06 | As a signed-in verified user, I want to edit or delete each extracted item before save so that mistakes do not enter my ledger. |
-| US-HOME-07 | As a signed-in verified user, I want a clear error if AI fails or my daily AI quota is used up, without seeing remaining quota. |
+| US-HOME-02 | As an onboarded user, I want two input tabs, Text and Receipt, so that I can choose how to capture transactions. |
+| US-HOME-03 | As an onboarded user, I want to type a free-text sentence that may contain several transactions so that I can log more than one item at once. |
+| US-HOME-04 | As an onboarded user, I want to upload one photo, take a photo with my phone camera, or submit a PDF / e-receipt so that I can log spending from a receipt. |
+| US-HOME-05 | As an onboarded user, I want AI results to appear on a confirmation screen first so that nothing is saved until I approve it. |
+| US-HOME-06 | As an onboarded user, I want to edit or delete each extracted item before save so that mistakes do not enter my ledger. |
+| US-HOME-07 | As an onboarded user, I want a clear error if AI fails or my daily AI quota is used up, without seeing remaining quota. |
 
-### 4.3 Dashboard
-
-| ID | Story |
-| --- | --- |
-| US-DASH-01 | As a signed-in verified user, I want monthly cards for balance, income, and expense, each compared with the previous month. |
-| US-DASH-02 | As a signed-in verified user, I want a daily spending limit (safe to spend) that I set myself, editable from the dashboard widget and from Settings. |
-| US-DASH-03 | As a signed-in verified user, I want a donut chart of expenses by category for the selected month. |
-| US-DASH-04 | As a signed-in verified user, I want a grouped bar chart of income versus expense for four weeks. |
-
-### 4.4 Transactions
+### 4.4 Dashboard
 
 | ID | Story |
 | --- | --- |
-| US-TX-01 | As a signed-in verified user, I want a transaction table with text search. |
-| US-TX-02 | As a signed-in verified user, I want to filter by date, type, and category. |
-| US-TX-03 | As a signed-in verified user, I want to sort by date and by amount. |
-| US-TX-04 | As a signed-in verified user, I want a totals summary that matches the current filtered result. |
-| US-TX-05 | As a signed-in verified user, I want numbered pagination and a choice of rows per page. |
-| US-TX-06 | As a signed-in verified user, I want to select many rows and delete them together, after a confirmation dialog. |
-| US-TX-07 | As a signed-in verified user, I want an Add button that opens a side panel for manual entry without AI. |
-| US-TX-08 | As a signed-in verified user, I want the same side panel to edit an existing transaction. |
-| US-TX-09 | As a signed-in verified user, I want every delete, single or bulk, to ask for confirmation first. |
+| US-DASH-01 | As an onboarded user, I want monthly cards for cumulative balance, income, and expense, each compared with the previous month. |
+| US-DASH-02 | As an onboarded user, I want a daily spending limit (safe to spend) that I set myself, editable from the dashboard widget and from Settings. |
+| US-DASH-03 | As an onboarded user, I want a donut chart of expenses by category for the selected month. |
+| US-DASH-04 | As an onboarded user, I want a grouped bar chart of income versus expense for four weeks. |
 
-### 4.5 Settings
+### 4.5 Transactions
 
 | ID | Story |
 | --- | --- |
-| US-SET-01 | As a signed-in verified user, I want to edit my profile name and photo. |
-| US-SET-02 | As a signed-in verified user, I want to change my password. |
-| US-SET-03 | As a signed-in verified user, I want to set my daily spending limit. |
-| US-SET-04 | As a signed-in verified user, I want to permanently delete my account after confirming my password. |
+| US-TX-01 | As an onboarded user, I want a transaction table with text search. |
+| US-TX-02 | As an onboarded user, I want to filter by date, type, and category. |
+| US-TX-03 | As an onboarded user, I want to sort by date and by amount. |
+| US-TX-04 | As an onboarded user, I want a totals summary that matches the current filtered result. |
+| US-TX-05 | As an onboarded user, I want numbered pagination and a choice of rows per page. |
+| US-TX-06 | As an onboarded user, I want to select many saved rows and delete them together, after a confirmation dialog. |
+| US-TX-07 | As an onboarded user, I want an Add button that opens a side panel for manual entry without AI. |
+| US-TX-08 | As an onboarded user, I want the same side panel to edit an existing transaction. |
+| US-TX-09 | As an onboarded user, I want every delete of a saved transaction, single or bulk, to ask for confirmation first. |
+
+### 4.6 Settings
+
+| ID | Story |
+| --- | --- |
+| US-SET-01 | As an onboarded user, I want to edit my profile name and photo. |
+| US-SET-02 | As an onboarded user, I want to change my password. |
+| US-SET-03 | As an onboarded user, I want to set my daily spending limit. |
+| US-SET-04 | As an onboarded user, I want to permanently delete my account after confirming my password. |
 
 ---
 
@@ -190,12 +201,18 @@ Each requirement has acceptance criteria that can be checked. Criteria use Given
 Shared rules used by later sections:
 
 - A **verified user** is a registered user whose email has been verified and who has a valid session.
-- An **AI input** is one successful submission of the Text tab or the Receipt tab that reaches the backend parse step. One AI input may produce several transactions.
+- An **onboarded user** is a verified user who has saved an initial balance.
+- **App pages** are Home input, Dashboard, Transactions, and Settings.
+- **App API endpoints** are the `/api` endpoints that serve Home input, Dashboard, Transactions, and Settings.
+- An **AI input** is one Text-tab or Receipt-tab submission that the backend forwards to Groq. One AI input may produce several transactions. The input counts as 1 toward the daily quota whether Groq succeeds, Groq fails, or the user later cancels the confirmation screen. A submission rejected before it is forwarded to Groq, including failed or empty browser OCR / PDF text extraction, does not count.
 - Transaction fields are: date, type (`income` or `expense`), category, amount, and description.
+- Transaction amounts are positive integers in IDR.
 - Built-in expense categories: `Makan & Minum`, `Transportasi`, `Tagihan`, `Kesehatan`, `Hiburan`, `Lainnya`.
 - Built-in income categories: `Gaji`, `Transfer & Top Up`.
 - Amounts are stored and displayed in IDR.
 - The app uses one balance per user.
+- **Balance** = initial balance + total income − total expense for that user.
+- Initial balance is not a transaction.
 
 ### 5.1 Auth & account
 
@@ -212,14 +229,17 @@ The system shall allow a guest to register with email and password only.
 
 #### FR-AUTH-02 Mandatory email verification
 
-The system shall require email verification before the user can use the application.
+The system shall require email verification before the user can continue to initial-balance setup or use the application.
 
 **Acceptance criteria**
 
-- Given a registered user whose email is not verified, when they try to open Home, Dashboard, Transactions, or Settings, then access is denied and they are directed to complete verification.
+- Given a registered user whose email is not verified, when they try to open Home, Dashboard, Transactions, Settings, or the initial-balance setup screen as an app user, then access is denied and they are directed to complete verification.
+- Given a registered user whose email is not verified, when they call an app API endpoint, then the API rejects the request and returns no private app data.
 - Given a valid, unused, unexpired verification token, when the user opens the verification link, then the email is marked verified and the token cannot be used again.
+- Given a successful email verification and no saved initial balance, when verification completes, then the user is directed to the initial-balance setup screen and cannot open app pages yet.
 - Given an expired or already used verification token, when the user opens the link, then verification fails and a clear error is shown.
 - Given an unverified user, when they request a new verification email, then a new single-use token is issued and the previous unused token is invalidated.
+- Checklist: token lifetime is TBD (see Q4).
 
 #### FR-AUTH-03 Login
 
@@ -227,7 +247,8 @@ The system shall allow a verified user to log in with email and password.
 
 **Acceptance criteria**
 
-- Given a verified user with the correct email and password, when they log in, then a database session is created, an httpOnly cookie is set, and the user reaches the signed-in Home view.
+- Given a verified user with a saved initial balance and the correct email and password, when they log in, then a database session is created, an httpOnly cookie is set, and the user reaches the signed-in Home view.
+- Given a verified user with no saved initial balance and the correct email and password, when they log in, then a database session is created and the user is directed to the initial-balance setup screen.
 - Given an unverified user with the correct email and password, when they log in, then no application session for app use is granted and they are told to verify email first.
 - Given a wrong password or unknown email, when they log in, then login fails with a generic error that does not reveal whether the email exists.
 - Checklist: login uses email and password only.
@@ -251,6 +272,7 @@ The system shall allow a user to reset a password through a single-use email lin
 - Given an unknown email, when a reset is requested, then the UI shows the same generic confirmation as for a known email, and no account existence is revealed.
 - Given a valid unused unexpired reset token, when the user sets a new valid password, then the password is updated, the token is consumed, and existing sessions for that user are invalidated.
 - Given an expired or already used reset token, when the user opens the link or submits a new password, then the reset fails and a clear error is shown.
+- Checklist: reset-token lifetime is TBD (see Q4).
 
 #### FR-AUTH-06 Password rules
 
@@ -259,19 +281,45 @@ The system shall validate passwords on register, reset, and change.
 **Acceptance criteria**
 
 - Checklist: password minimum length is 8 characters.
-- Checklist: password maximum length is 72 characters, matching bcrypt’s input limit.
-- Given a password shorter than 8 or longer than 72 characters, when it is submitted, then the request is rejected with a validation error.
+- Checklist: password maximum length is 72 UTF-8 bytes, matching bcrypt’s input limit.
+- Given a password shorter than 8 characters, when it is submitted, then the request is rejected with a validation error.
+- Given a password whose UTF-8 encoding is longer than 72 bytes, when it is submitted, then the request is rejected with a validation error.
 
 #### FR-AUTH-07 Session protection of app routes
 
-The system shall treat Home (signed-in), Dashboard, Transactions, and Settings as authenticated, verified-user routes.
+The system shall treat app pages as available only to an onboarded user: signed in, email verified, and initial balance saved.
 
 **Acceptance criteria**
 
-- Given a guest, when they open a protected route, then they are redirected to login or the landing page and no private data is returned.
-- Given a verified signed-in user, when they open a protected route, then the page loads their own data only.
+- Given a guest, when they open an app page, then they are redirected to login or the landing page and no private data is returned.
+- Given a guest, when they call an app API endpoint, then the API rejects the request as unauthorized.
+- Given a signed-in user whose email is not verified, when they open an app page or call an app API endpoint, then access is denied.
+- Given a verified signed-in user who has not saved an initial balance, when they open an app page, then they are redirected to the initial-balance setup screen.
+- Given a verified signed-in user who has not saved an initial balance, when they call an app API endpoint, then the API rejects the request.
+- Given an onboarded user, when they open an app page, then the page loads their own data only.
 
-### 5.2 Home / Input
+### 5.2 Onboarding
+
+#### FR-ONB-01 Initial balance setup
+
+After successful registration and email verification, the user shall enter an initial balance before they can use the application. The value is saved once and cannot be changed later.
+
+**Acceptance criteria**
+
+- Given a user who has just verified email and has no saved initial balance, when they continue, then they see the initial-balance setup screen and cannot open Home input, Dashboard, Transactions, or Settings.
+- Given a verified user with no saved initial balance, when they try to open any app page, then they are always redirected to the initial-balance setup screen.
+- Given a verified user with no saved initial balance, when they call an app API endpoint, then the API rejects the request.
+- Given a verified user on the setup screen, when they submit an integer IDR value of 0 or more, then the initial balance is saved and the user can open app pages.
+- Given a verified user on the setup screen, when they submit a negative number, a decimal, or an empty value, then the value is rejected and an error message is shown.
+- Given a user whose initial balance is already saved, when they open Settings or any other app page, then no control is offered to change the initial balance.
+- Given a user whose initial balance is already saved, when a request tries to change the initial balance, then the backend rejects the change.
+- Checklist: initial balance is stored on the user record, not as a transaction.
+- Checklist: initial balance does not appear in the Transactions table.
+- Checklist: initial balance is not counted as income.
+- Checklist: initial balance is not included in the category donut or the Income vs Expense chart.
+- Checklist: saving the initial balance does not call Groq and does not consume AI quota.
+
+### 5.3 Home / Input
 
 #### FR-HOME-01 Guest landing page
 
@@ -285,12 +333,13 @@ Guests shall see only a landing page with product information and a call to regi
 
 #### FR-HOME-02 Signed-in Home with two input tabs
 
-A verified signed-in user shall see Home with two input tabs: Text and Receipt.
+An onboarded user shall see Home with two input tabs: Text and Receipt.
 
 **Acceptance criteria**
 
-- Given a verified signed-in user, when they open Home, then they see the Text tab and the Receipt tab.
-- Given a verified signed-in user, when they switch tabs, then the other tab’s input is shown without leaving Home.
+- Given an onboarded user, when they open Home, then they see the Text tab and the Receipt tab.
+- Given an onboarded user, when they switch tabs, then the other tab’s input is shown without leaving Home.
+- Given a verified user who has not saved an initial balance, when they open Home, then they are redirected to the initial-balance setup screen and do not see the input tabs.
 
 #### FR-HOME-03 Text input of free-form sentences
 
@@ -298,10 +347,10 @@ The Text tab shall accept a free-text sentence that may contain several transact
 
 **Acceptance criteria**
 
-- Given a verified user on the Text tab, when they submit `makan 15rb, bensin 20rb`, then the backend parse step is invoked and the confirmation screen lists the extracted items.
-- Given a verified user, when they submit empty or whitespace-only text, then the request is rejected and no AI call is made.
-- Given a verified user, when they submit text longer than the documented maximum length, then the request is rejected with a validation error and no AI call is made.
-- Checklist: one text submission counts as one AI input, even if several transactions are extracted.
+- Given an onboarded user on the Text tab, when they submit `makan 15rb, bensin 20rb`, then the backend forwards the text to Groq and, on a successful parse with at least one transaction, the confirmation screen lists the extracted items.
+- Given an onboarded user, when they submit empty or whitespace-only text, then the request is rejected, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when they submit text longer than the maximum length, then the request is rejected with a validation error, no Groq call is made, and the daily AI quota is not consumed. Maximum length is TBD (see Q3).
+- Checklist: one text submission that the backend forwards to Groq counts as 1 AI input, even if several transactions are extracted, Groq fails, or the user later cancels confirmation.
 
 #### FR-HOME-04 Receipt input
 
@@ -309,35 +358,43 @@ The Receipt tab shall accept one photo upload, one photo taken with a phone came
 
 **Acceptance criteria**
 
-- Given a verified user on the Receipt tab, when they upload one image file of an allowed type, then the file is read in the browser and the extracted text is sent to the backend for parse.
-- Given a verified user on a phone, when they capture one photo with the device camera, then the same receipt flow runs.
-- Given a verified user, when they submit one PDF / e-receipt, then the PDF is read in the browser with pdf.js and the extracted text is sent to the backend for parse.
-- Given a verified user, when they try to submit more than one file in a single receipt input, then the extra files are rejected.
-- Given a verified user, when they submit an unsupported file type or a file over the documented size limit, then the input is rejected with an error and no AI call is made.
-- Checklist: one receipt submission counts as one AI input.
+- Given an onboarded user on the Receipt tab, when they upload one image file of an allowed type, then the file is read in the browser and, if extracted text is non-empty, that text is sent to the backend for parse. Allowed image types are TBD (see Q3).
+- Given an onboarded user on a phone, when they capture one photo with the device camera, then the same receipt flow runs.
+- Given an onboarded user, when they submit one PDF / e-receipt with readable text, then the PDF is read in the browser with pdf.js and the extracted text is sent to the backend for parse.
+- Given an onboarded user, when they submit a PDF with no readable text, then the UI shows only an error message, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when browser OCR or PDF extraction fails or returns empty text, then the UI shows only an error message, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when they try to submit more than one file in a single receipt input, then the extra files are rejected, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when they submit an unsupported file type or a file over the size limit, then the input is rejected with an error, no Groq call is made, and the daily AI quota is not consumed. File size limit and PDF page limit are TBD (see Q3).
+- Checklist: one receipt submission that the backend forwards to Groq counts as 1 AI input, whether Groq succeeds, Groq fails, or the user later cancels confirmation.
 - Checklist: after the receipt is read, the image or PDF is discarded. Only extracted transaction data may be stored. Receipt files are not stored.
 
 #### FR-HOME-05 Confirmation screen before save
 
-AI results shall always appear on a confirmation screen before any transaction is saved.
+AI results shall always appear on a confirmation screen before any transaction is saved. Incomplete AI results follow the rules below.
 
 **Acceptance criteria**
 
-- Given a successful AI parse, when the response returns, then the user sees a confirmation screen listing every extracted item with date, type, category, amount, and description.
+- Given a successful AI parse that returns at least one transaction, when the response returns, then the user sees a confirmation screen listing every extracted item with date, type, category, amount, and description.
+- Given an extracted item with no date, when the confirmation screen is shown, then that item’s date is set to today in the same timezone used for the daily AI quota. That timezone is TBD (see Q1).
+- Given an AI parse that finds no transactions, when the response returns, then the UI shows an error message, no confirmation save occurs, and nothing is stored.
+- Given an extracted item with no description, when the user tries to save, then save is blocked until the user fills the description or removes the item.
 - Given a confirmation screen, when the user has not confirmed save, then no transaction from that parse is written to the database.
 - Given a confirmation screen, when the user confirms save, then only the items still present on the screen, with their current edited values, are saved.
-- Given a confirmation screen, when the user cancels, then no transaction from that parse is saved.
+- Given a confirmation screen, when the user cancels, then no transaction from that parse is saved, and the AI input still counts toward the daily quota because the backend already forwarded it to Groq.
 
 #### FR-HOME-06 Edit or delete each extracted item
 
-Each confirmation item shall be editable and deletable before save.
+Each confirmation item shall be editable and deletable before save. Removing a draft item on the confirmation screen does not require a confirmation dialog.
 
 **Acceptance criteria**
 
 - Given a confirmation item, when the user changes date, type, category, amount, or description to valid values, then the edited values are what get saved.
-- Given a confirmation item, when the user deletes that item, then it is removed from the confirmation list and is not saved.
-- Given a confirmation item, when the user sets an invalid amount, a category that does not match the type, or an empty required field, then save is blocked for that item until it is corrected or removed.
+- Given a confirmation item, when the user deletes that draft item, then it is removed from the confirmation list immediately, no confirmation dialog is shown, and the item is not saved.
+- Given a confirmation item, when the user sets an invalid amount, a category that does not match the type, an empty date, or an empty description, then save is blocked until that item is corrected or removed.
+- Given a confirmation list that still contains any invalid item, when the user tries to save, then nothing from that list is saved.
+- Given a confirmation save, when save succeeds, then only the items still present on the screen are saved.
 - Checklist: category choices are limited to the built-in list for the selected type.
+- Checklist: amount on a confirmation item must be a positive integer IDR value.
 
 #### FR-HOME-07 Daily AI quota and error messages
 
@@ -345,12 +402,16 @@ The system shall allow 50 AI inputs per user per calendar day. If AI fails or th
 
 **Acceptance criteria**
 
-- Given a user who has already completed 50 AI inputs on the current calendar day, when they submit another Text or Receipt AI input, then the backend rejects the request, no Groq parse is performed, and the UI shows an error message.
-- Given a user under the daily quota, when Groq or the parse step fails, then the UI shows an error message and no confirmation save occurs.
+- Given a user who already has 50 counted AI inputs on the current calendar day, when they submit another Text or Receipt input that would be forwarded to Groq, then the backend rejects the request, no Groq parse is performed, the daily AI quota is not increased, and the UI shows an error message.
+- Given a user under the daily quota, when the backend forwards an input to Groq, then that input counts as 1, whether Groq succeeds, Groq fails, or the user later cancels confirmation.
+- Given a user under the daily quota, when Groq or the parse step fails, then the UI shows only an error message and no confirmation save occurs.
+- Given a submission rejected before the backend forwards it to Groq, including empty text, over-length text, failed or empty browser OCR, or a PDF with no readable text, when the rejection happens, then the daily AI quota is not consumed.
+- Given two or more AI-input requests from the same user that arrive in parallel, when the backend processes them, then the counted total for that user on that calendar day cannot exceed 50.
 - Given any quota or AI failure, when the error is shown, then the UI does not display remaining quota, used quota, or a quota counter.
 - Checklist: the 50-per-day limit is enforced in the backend, not only in the frontend.
 - Checklist: manual transaction create and edit do not consume AI quota.
-- Checklist: calendar day for quota uses the timezone defined in open questions until that question is closed; the chosen timezone is applied consistently in backend enforcement.
+- Checklist: initial-balance setup does not consume AI quota.
+- Checklist: calendar day for quota uses the timezone TBD in Q1; the chosen timezone is applied consistently in backend enforcement.
 
 #### FR-HOME-08 Receipt images are not stored
 
@@ -361,7 +422,7 @@ The system shall not persist receipt images or PDFs.
 - Given a completed or failed receipt input, when storage is inspected, then no receipt image or PDF blob is stored in the database or object storage.
 - Checklist: only parsed transaction fields may be saved after user confirmation.
 
-### 5.3 Data model (product rules)
+### 5.4 Data model (product rules)
 
 #### FR-DATA-01 Transaction fields
 
@@ -371,24 +432,26 @@ Every saved transaction shall have date, type, category, amount, and description
 
 - Checklist: type is only `income` or `expense`.
 - Checklist: category must belong to the built-in list for that type.
-- Checklist: amount is a positive IDR value.
+- Checklist: amount is a positive integer IDR value.
 - Checklist: date is required.
 - Checklist: description is required and stored as text.
-- Given a create or update with a missing field, an unknown category, a category that does not match the type, or a non-positive amount, when the request is submitted, then the backend rejects it.
+- Given a create or update with a missing field, an unknown category, a category that does not match the type, a non-positive amount, or a non-integer amount, when the request is submitted, then the backend rejects it.
 
-#### FR-DATA-02 Single balance and IDR only
+#### FR-DATA-02 Single balance, initial balance, and IDR only
 
-The system shall keep one balance per user and use IDR only.
+The system shall keep one balance per user and use IDR only. Balance equals initial balance plus total income minus total expense for that user.
 
 **Acceptance criteria**
 
 - Checklist: the product has no wallet selector and no second balance.
 - Checklist: the product has no currency selector. All amounts are IDR.
-- Given a user’s saved transactions, when balance is calculated, then balance equals total income minus total expense for that user.
+- Given a user with a saved initial balance and saved transactions, when balance is calculated, then balance equals initial balance + total income − total expense for that user.
+- Given a user with a saved initial balance and no transactions, when balance is calculated, then balance equals the initial balance.
+- Checklist: initial balance is not stored as a transaction and is not included in income totals.
 
 #### FR-DATA-03 Built-in categories only
 
-The system shall offer only the built-in categories.
+The system shall offer only the built-in categories. Category names stay in Indonesian.
 
 **Acceptance criteria**
 
@@ -398,24 +461,36 @@ The system shall offer only the built-in categories.
 
 #### FR-DATA-04 Per-user data isolation
 
-Each user shall access only their own profile, settings, quota, and transactions.
+Each user shall access only their own profile, settings, initial balance, quota, and transactions.
 
 **Acceptance criteria**
 
 - Given user A and user B, when user A requests, updates, or deletes a transaction, then only user A’s rows are visible or mutable.
 - Given user A, when they send another user’s transaction id, then the API returns not found or forbidden and does not change user B’s data.
+- Given user A, when they request dashboard or balance figures, then the result uses only user A’s initial balance and transactions.
 
-### 5.4 Dashboard
+#### FR-DATA-05 Initial balance is not a transaction
 
-#### FR-DASH-01 Month period only
-
-The Dashboard shall use a calendar-month period only.
+The saved initial balance shall remain a user-level starting value.
 
 **Acceptance criteria**
 
-- Given a verified user on Dashboard, when the page loads, then figures are scoped to a selected calendar month.
+- Checklist: the Transactions table never lists the initial balance.
+- Checklist: income cards, income totals, the category donut, and the Income vs Expense chart ignore the initial balance.
+- Checklist: the initial balance is included only in balance calculations.
+
+### 5.5 Dashboard
+
+#### FR-DASH-01 Month period only
+
+The Dashboard shall use a calendar-month period only. Income, expense, and the category donut are scoped to the selected month. The balance card uses cumulative balance through the end of the selected month, including the initial balance.
+
+**Acceptance criteria**
+
+- Given an onboarded user on Dashboard, when the page loads, then income, expense, and category figures are scoped to a selected calendar month.
 - Checklist: the period control offers months only. Week, year, and custom ranges are not offered.
-- Given a selected month, when the user changes the month, then cards, donut, and related monthly figures update to that month.
+- Given a selected month, when the user changes the month, then cards, donut, and related figures update for that month, with balance remaining a cumulative figure through the end of that month.
+- Given a selected month, when balance is calculated for the balance card, then it equals initial balance + income dated on or before the last day of the selected month − expense dated on or before the last day of the selected month.
 
 #### FR-DASH-02 Balance, income, and expense cards with previous-month comparison
 
@@ -425,8 +500,9 @@ The Dashboard shall show cards for balance, income, and expense, each with a com
 
 - Given a selected month, when Dashboard loads, then the income card shows total income for that month and the change versus the previous month.
 - Given a selected month, when Dashboard loads, then the expense card shows total expense for that month and the change versus the previous month.
-- Given a selected month, when Dashboard loads, then the balance card shows the user’s balance and a comparison with the previous month, using the same comparison method documented in the API contract.
-- Given no transactions in the selected month, when Dashboard loads, then the cards show zero values and an empty-state treatment rather than an error.
+- Given a selected month, when Dashboard loads, then the balance card shows cumulative balance through the end of the selected month, including the initial balance, compared with cumulative balance through the end of the previous month.
+- Given a selected month with no transactions, when Dashboard loads, then the income card and the expense card show 0. The balance card still shows cumulative balance through the end of that month, including the initial balance.
+- Checklist: previous-month comparison for the balance card uses cumulative end-of-month balance, not that month’s income or expense alone.
 
 #### FR-DASH-03 Daily spending limit (safe to spend)
 
@@ -437,7 +513,7 @@ The user shall set a daily spending limit manually. The Dashboard widget shall s
 - Given a user with no daily limit set, when Dashboard loads, then the widget asks the user to set a daily spending limit and does not invent a default spend allowance.
 - Given a user who sets a daily limit from the Dashboard widget, when the value is saved, then Settings shows the same value.
 - Given a user who sets a daily limit from Settings, when Dashboard is opened, then the widget uses the same value.
-- Given a daily limit and today’s expenses, when the widget is shown, then safe to spend equals the daily limit minus today’s expenses, and the formula is documented in the API contract.
+- Given a daily limit and today’s expenses, when the widget is shown, then safe to spend equals the daily limit minus today’s expenses, and the formula is documented in the API contract. “Today” uses the timezone TBD in Q1.
 - Given an invalid limit (empty, negative, or non-numeric), when the user saves it, then the value is rejected.
 
 #### FR-DASH-04 Donut of expenses by category
@@ -449,6 +525,7 @@ The Dashboard shall show a donut chart of expenses by category for the selected 
 - Given expense transactions in the selected month, when Dashboard loads, then the donut shows each built-in expense category that has spend, with amounts in IDR.
 - Given no expenses in the selected month, when Dashboard loads, then the donut area shows an empty state.
 - Checklist: income categories are not included in the expense donut.
+- Checklist: initial balance is not included in the expense donut.
 
 #### FR-DASH-05 Grouped bar chart, income versus expense, four weeks
 
@@ -456,12 +533,13 @@ The Dashboard shall show a grouped bar chart of income versus expense for four w
 
 **Acceptance criteria**
 
-- Given a verified user on Dashboard, when the page loads, then a grouped bar chart shows income and expense for four weeks.
+- Given an onboarded user on Dashboard, when the page loads, then a grouped bar chart shows income and expense for four weeks.
 - Given weeks with no transactions, when the chart is shown, then those weeks appear as zero rather than being omitted.
 - Checklist: the chart uses IDR amounts.
-- Checklist: the four-week window definition is documented in the API contract and applied consistently.
+- Checklist: initial balance is not included in the chart.
+- Checklist: the four-week window definition is TBD (see Q2) and, once closed, is documented in the API contract and applied consistently.
 
-### 5.5 Transactions
+### 5.6 Transactions
 
 #### FR-TX-01 Table with text search
 
@@ -469,9 +547,10 @@ The Transactions page shall show a table and a text search.
 
 **Acceptance criteria**
 
-- Given a verified user with transactions, when they open Transactions, then a table lists their transactions with date, type, category, amount, and description.
-- Given a search string, when the user searches, then the table shows only that user’s transactions whose searchable text matches the query.
+- Given an onboarded user with transactions, when they open Transactions, then a table lists their transactions with date, type, category, amount, and description.
+- Given a search string, when the user searches, then the table shows only that user’s transactions whose searchable text matches the query. Searchable fields are TBD (see Q7).
 - Given a search with no matches, when results return, then an empty state is shown.
+- Checklist: the initial balance is not a table row.
 
 #### FR-TX-02 Filters
 
@@ -496,12 +575,13 @@ The table shall sort by date and by amount.
 
 #### FR-TX-04 Totals for the filtered result
 
-The page shall show a totals summary that matches the current filtered result.
+The page shall show a totals summary that matches the current filtered result. Totals are total income, total expense, and the difference between them, computed from the entire filtered result.
 
 **Acceptance criteria**
 
-- Given an active search or filter, when the table updates, then the summary totals are computed from all matching rows, not only the current page.
-- Given no matching rows, when the summary is shown, then totals are zero.
+- Given an active search or filter, when the table updates, then the summary shows total income, total expense, and income minus expense for all matching rows, not only the current page.
+- Given no matching rows, when the summary is shown, then income total, expense total, and the difference are zero.
+- Checklist: initial balance is not included in these totals.
 
 #### FR-TX-05 Numbered pagination and page size
 
@@ -511,16 +591,16 @@ The table shall use numbered pagination and a rows-per-page choice.
 
 - Given more rows than the current page size, when the user opens another page number, then that page of the current result set is shown.
 - Given a change of rows per page, when the user selects a new size, then the table reloads with that page size and pagination updates.
-- Checklist: page size options are documented in the UI and API contract.
+- Checklist: page size options are TBD (see Q6). Once closed, they are documented in the UI and API contract.
 
 #### FR-TX-06 Bulk select and delete
 
-The user shall be able to select many rows and delete them together after confirmation.
+The user shall be able to select many saved rows and delete them together after confirmation.
 
 **Acceptance criteria**
 
-- Given several selected rows, when the user chooses delete, then a confirmation dialog appears before any row is removed.
-- Given the confirmation dialog, when the user confirms, then only the selected rows owned by that user are deleted.
+- Given several selected saved rows, when the user chooses delete, then a confirmation dialog appears before any row is removed.
+- Given the confirmation dialog, when the user confirms, then only the selected saved rows owned by that user are deleted.
 - Given the confirmation dialog, when the user cancels, then no row is deleted.
 - Checklist: bulk delete of another user’s ids does not delete those rows.
 
@@ -530,9 +610,9 @@ An Add button shall open a side panel for manual entry without AI.
 
 **Acceptance criteria**
 
-- Given a verified user on Transactions, when they click Add, then a panel slides in from the side with fields for date, type, category, amount, and description.
+- Given an onboarded user on Transactions, when they click Add, then a panel slides in from the side with fields for date, type, category, amount, and description.
 - Given valid manual input, when the user saves, then the transaction is stored without calling Groq and without consuming AI quota.
-- Given invalid manual input, when the user saves, then the panel stays open and validation errors are shown.
+- Given invalid manual input, including a non-integer or non-positive amount, when the user saves, then the panel stays open and validation errors are shown.
 
 #### FR-TX-08 Edit via the same side panel
 
@@ -546,26 +626,28 @@ The same side panel shall be used to edit a transaction.
 
 #### FR-TX-09 Delete confirmation
 
-Every delete shall be preceded by a confirmation dialog.
+Every delete of a saved transaction, single or bulk, shall be preceded by a confirmation dialog. This rule applies to saved transactions on the Transactions page. It does not apply to removing a draft item on the AI confirmation screen.
 
 **Acceptance criteria**
 
-- Given a single-row delete, when the user clicks delete, then a confirmation dialog appears and the row is removed only after confirm.
-- Given a cancelled confirmation, when the dialog closes, then the transaction remains.
-- Checklist: there is no delete path, single or bulk, that skips confirmation.
+- Given a single saved-row delete, when the user clicks delete, then a confirmation dialog appears and the row is removed only after confirm.
+- Given a bulk delete of saved rows, when the user clicks delete, then a confirmation dialog appears and the rows are removed only after confirm.
+- Given a cancelled confirmation, when the dialog closes, then the saved transaction remains.
+- Checklist: there is no saved-transaction delete path, single or bulk, that skips confirmation.
 
-### 5.6 Settings
+### 5.7 Settings
 
 #### FR-SET-01 Edit profile name and photo
 
-Settings shall allow the user to edit profile name and photo.
+Settings shall allow the user to edit profile name and photo. Settings shall not allow the user to change the initial balance.
 
 **Acceptance criteria**
 
-- Given a verified user, when they save a valid display name, then the new name is stored and shown in the UI.
-- Given a verified user, when they upload a valid profile photo, then the photo is stored and shown.
+- Given an onboarded user, when they save a valid display name, then the new name is stored and shown in the UI. Display-name length limit is TBD (see Q14).
+- Given an onboarded user, when they upload a valid profile photo, then the photo is stored and shown. Allowed profile-photo format and size are TBD (see Q14). Storage location is TBD (see Q5).
 - Given an invalid name or an unsupported / oversized photo, when they save, then the change is rejected with an error.
 - Checklist: profile photo storage is separate from receipt handling. Receipt files are still never stored.
+- Checklist: Settings has no initial-balance field.
 
 #### FR-SET-02 Change password
 
@@ -583,7 +665,7 @@ Settings shall allow the user to set the daily spending limit.
 
 **Acceptance criteria**
 
-- Given a verified user, when they save a valid daily spending limit in Settings, then Dashboard safe-to-spend uses that value.
+- Given an onboarded user, when they save a valid daily spending limit in Settings, then Dashboard safe-to-spend uses that value.
 - Given an invalid limit, when they save, then the value is rejected.
 
 #### FR-SET-04 Permanent account deletion
@@ -592,23 +674,24 @@ Settings shall allow permanent account deletion after password confirmation.
 
 **Acceptance criteria**
 
-- Given a verified user, when they start delete account, then the UI requires the current password and an explicit confirmation.
-- Given the correct password and confirmation, when deletion completes, then the user record, sessions, tokens, quota records, and transactions are permanently removed, the session cookie is cleared, and the user cannot log in with that account.
+- Given an onboarded user, when they start delete account, then the UI requires the current password and an explicit confirmation.
+- Given the correct password and confirmation, when deletion completes, then the user record, profile photo, sessions, tokens, quota records, initial balance, and transactions are permanently removed, the session cookie is cleared, and the user cannot log in with that account.
 - Given a wrong password, when deletion is submitted, then the account is not deleted.
 - Checklist: deletion is permanent. There is no restore path in v1.0.0.
+- Checklist: the profile photo is permanently deleted with the account.
 
-### 5.7 General UI
+### 5.8 General UI
 
 #### FR-UI-01 English, light mode, desktop-first layout
 
-The UI shall be English only and light mode only. Layout is desktop-first, with a sidebar that becomes a drawer on phones.
+The UI shall be English and light mode only, with one exception: the eight built-in category names stay in Indonesian as specified in FR-DATA-03. Layout is desktop-first, with a sidebar that becomes a drawer on phones.
 
 **Acceptance criteria**
 
-- Checklist: all user-facing copy is English.
+- Checklist: all user-facing copy is English, except the eight built-in category names: `Makan & Minum`, `Transportasi`, `Tagihan`, `Kesehatan`, `Hiburan`, `Lainnya`, `Gaji`, and `Transfer & Top Up`.
 - Checklist: there is no dark-mode toggle and no dark theme.
-- Given a desktop viewport, when a signed-in user opens the app, then a sidebar is visible.
-- Given a phone viewport, when a signed-in user opens the app, then the sidebar is a drawer that can be opened and closed.
+- Given a desktop viewport, when an onboarded user opens the app, then a sidebar is visible.
+- Given a phone viewport, when an onboarded user opens the app, then the sidebar is a drawer that can be opened and closed.
 
 #### FR-UI-02 Empty, loading, error, and 404 states
 
@@ -629,20 +712,23 @@ The app shall provide empty, loading, and error states, and a 404 page.
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| NFR-SEC-01 | Passwords are hashed with bcrypt. | Checklist: stored password values are bcrypt hashes. Plaintext passwords are not stored or logged. |
-| NFR-SEC-02 | Sessions are stored in the database and sent as an httpOnly cookie. Auth is built in-house, without an auth library. | Checklist: session records live in PostgreSQL. The session cookie is `HttpOnly`. No third-party auth library is used. |
-| NFR-SEC-03 | Email verification and password-reset tokens are single-use and expire. | Given a used or expired token, when it is submitted, then it is rejected. Given a successful use, when the same token is submitted again, then it is rejected. |
+| NFR-SEC-01 | Passwords are hashed with bcrypt. Passwords longer than 72 UTF-8 bytes are rejected. | Checklist: stored password values are bcrypt hashes. Plaintext passwords are not stored or logged. Given a password longer than 72 UTF-8 bytes, when it is submitted, then it is rejected. |
+| NFR-SEC-02 | Sessions are stored in the database and sent as an httpOnly cookie. Auth is built in-house, without an auth library. | Checklist: session records live in PostgreSQL. The session cookie is `HttpOnly`. No third-party auth library is used. Session lifetime is TBD (see Q4). Cookie `SameSite` value and cookie name are TBD (see Q13). |
+| NFR-SEC-03 | Email verification and password-reset tokens are single-use and expire. | Given a used or expired token, when it is submitted, then it is rejected. Given a successful use, when the same token is submitted again, then it is rejected. Token lifetimes are TBD (see Q4). |
 | NFR-SEC-04 | Every API endpoint has rate limiting and input validation. | Checklist: each documented `/api` endpoint validates input and applies a rate limit. Invalid input returns a 4xx error. Excess traffic returns a rate-limit error. |
-| NFR-SEC-05 | Data is isolated per user. | Given two users, when either user calls list, read, update, or delete APIs, then only that user’s rows are returned or changed. |
-| NFR-SEC-06 | Session cookies are suitable for a same-domain web app. | Checklist: cookie flags include `HttpOnly`, `Secure` in production, and an appropriate `SameSite` value documented in the API contract. |
+| NFR-SEC-05 | Data is isolated per user. | Given two users, when either user calls list, read, update, or delete APIs, then only that user’s rows, initial balance, and profile data are returned or changed. |
+| NFR-SEC-06 | Session cookies are suitable for a same-domain web app. | Checklist: cookie flags include `HttpOnly`, `Secure` in production, and a `SameSite` value TBD in Q13, then documented in the API contract. |
+| NFR-SEC-07 | App API endpoints reject callers who are not logged in, whose email is not verified, or who have not saved an initial balance. | Given any of those three states, when an app API endpoint is called, then the request is rejected and no private app data is returned. |
 
 ### 6.2 Quota
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| NFR-QTA-01 | Each user may perform 50 AI inputs per calendar day. | Given 50 AI inputs already counted for that user on that day, when a 51st AI input is attempted, then the backend rejects it. |
-| NFR-QTA-02 | Quota is enforced in the backend. | Given a modified frontend that skips any client check, when a 51st AI input is sent, then the backend still rejects it. |
+| NFR-QTA-01 | Each user may perform 50 AI inputs per calendar day. An AI input is one Text or Receipt submission that the backend forwards to Groq. | Given 50 counted AI inputs for that user on that day, when a further input would be forwarded to Groq, then the backend rejects it. |
+| NFR-QTA-02 | Quota is enforced in the backend. | Given a modified frontend that skips any client check, when a 51st countable AI input is sent, then the backend still rejects it. |
 | NFR-QTA-03 | Remaining quota is not shown. | Checklist: no screen displays remaining, used, or total daily AI quota. |
+| NFR-QTA-04 | A forwarded Groq call always counts, including Groq failure and later user cancel. A rejection before Groq does not count, including failed or empty browser OCR / PDF extraction. | Checklist: quota records match this counting rule for success, Groq failure, confirmation cancel, and pre-Groq rejection. |
+| NFR-QTA-05 | Parallel requests cannot exceed 50 counted AI inputs per user per calendar day. | Given concurrent AI-input requests from one user, when they are processed, then the counted daily total for that user is never greater than 50. |
 
 ### 6.3 Performance
 
@@ -663,15 +749,15 @@ The app shall provide empty, loading, and error states, and a 404 page.
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| NFR-ARC-01 | The API contract (endpoint list, request, response) is documented and stable. | Checklist: a contract document lists every `/api` endpoint with method, path, auth requirement, request shape, and response shape. Breaking changes are not made without a contract update. |
-| NFR-ARC-02 | All business logic lives in the Express backend. The Next.js frontend is presentation only. | Checklist: quota enforcement, auth, validation, balance math, category rules, and persistence are implemented in `api/`. `web/` does not contain a second copy of those rules as the source of truth. |
+| NFR-ARC-01 | The API contract (endpoint list, request, response) is documented and stable. | Checklist: a contract document lists every `/api` endpoint with method, path, auth requirement, verification requirement, initial-balance requirement, request shape, and response shape. The contract includes the initial-balance setup endpoint and states that the value cannot be updated later. Breaking changes are not made without a contract update. |
+| NFR-ARC-02 | All business logic lives in the Express backend. The Next.js frontend is presentation only. | Checklist: quota enforcement, auth, validation, initial-balance rules, balance math, category rules, and persistence are implemented in `api/`. `web/` does not contain a second copy of those rules as the source of truth. |
 | NFR-ARC-03 | All Express routes use the `/api` prefix. | Checklist: every backend HTTP route is under `/api`. |
 
 ### 6.6 Reliability and operability
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| NFR-REL-01 | AI, OCR, email, or database failure returns a controlled error to the user. | Given a dependency failure, when the user performs the related action, then the UI shows an error state or error message and does not save partial AI results without confirmation. |
+| NFR-REL-01 | AI, OCR, email, or database failure returns a controlled error to the user. | Given an AI or OCR failure, when the user performs the related action, then the UI shows only an error message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. No partial AI result is saved without confirmation. |
 | NFR-REL-02 | CI runs lint, type check, and test on GitHub Actions. | Checklist: pull requests run lint, type check, and Vitest unit tests. |
 | NFR-REL-03 | Each pull request gets a Vercel preview deployment. | Checklist: opening a PR produces a preview URL for that change. |
 
@@ -680,7 +766,7 @@ The app shall provide empty, loading, and error states, and a 404 page.
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
 | NFR-PRV-01 | Receipt images and PDFs are not stored. | Checklist: after read, receipt files are discarded. Only confirmed transaction data is stored. |
-| NFR-PRV-02 | Account deletion removes the user’s personal data. | Checklist: after confirmed deletion, the user’s profile, sessions, tokens, and transactions are gone. |
+| NFR-PRV-02 | Account deletion removes the user’s personal data, including the profile photo. | Checklist: after confirmed deletion, the user’s profile, profile photo, initial balance, sessions, tokens, quota records, and transactions are gone. |
 
 ---
 
@@ -699,9 +785,9 @@ The app shall provide empty, loading, and error states, and a 404 page.
 
 | Layer | Choice | Role in v1.0.0 |
 | --- | --- | --- |
-| Frontend | Next.js + TypeScript | UI only: landing, auth screens, Home input, confirmation, Dashboard, Transactions, Settings |
-| Backend | Express + TypeScript | Auth, sessions, validation, quota, transactions, dashboard aggregates, settings, email triggers |
-| Database | Neon PostgreSQL | Users, sessions, tokens, transactions, daily limits, AI quota counters |
+| Frontend | Next.js + TypeScript | UI only: landing, auth screens, initial-balance setup, Home input, confirmation, Dashboard, Transactions, Settings |
+| Backend | Express + TypeScript | Auth, sessions, validation, initial balance, quota, transactions, dashboard aggregates, settings, email triggers |
+| Database | Neon PostgreSQL | Users, initial balance, sessions, tokens, transactions, daily limits, AI quota counters, profile photo reference |
 | ORM | Prisma | Schema and queries from the Express backend |
 | Receipt OCR | PaddleOCR.js in the browser | Reads one receipt image or camera photo in the client |
 | PDF text | pdf.js in the browser | Reads one PDF / e-receipt in the client |
@@ -711,25 +797,42 @@ The app shall provide empty, loading, and error states, and a 404 page.
 | CI | GitHub Actions | Lint, type check, test |
 | Preview | Vercel | Preview deploy per pull request |
 
-### 7.3 Request flow
+### 7.3 Data model summary
+
+- User: email, password hash, verification state, profile name, profile photo, initial balance, daily spending limit.
+- Initial balance: integer IDR ≥ 0, stored on the user, written once, never updated.
+- Transaction: date, type, category, positive integer amount, description, owned by one user.
+- Session, verification token, reset token, and daily AI quota counter: owned by one user.
+- Balance is derived: initial balance + sum of that user’s income − sum of that user’s expense.
+
+### 7.4 Request flow
+
+**Onboarding**
+
+1. Guest registers with email and password.
+2. User verifies email through the single-use link.
+3. Verified user with no initial balance is sent to the initial-balance setup screen.
+4. User submits an integer IDR value of 0 or more.
+5. Backend saves the initial balance once. App pages and app API endpoints then become available.
 
 **Text input**
 
-1. Verified user submits free text from Home.
+1. Onboarded user submits free text from Home.
 2. Frontend sends the text to an Express `/api` endpoint.
-3. Backend checks session, verification, validation, rate limit, and daily AI quota.
-4. Backend calls Groq `gpt-oss-20b` and maps the result to transaction JSON.
-5. Frontend shows the confirmation screen.
-6. User edits or deletes items, then confirms.
-7. Backend validates and saves the confirmed transactions.
+3. Backend checks session, verification, initial balance, validation, rate limit, and daily AI quota.
+4. If the request is accepted for parse, the backend counts 1 AI input and calls Groq `gpt-oss-20b`.
+5. If Groq returns at least one transaction, the frontend shows the confirmation screen. Missing dates default to today. Missing descriptions must be filled by the user.
+6. If Groq fails or finds no transactions, the UI shows only an error message. The counted quota is not reversed.
+7. User edits or deletes draft items, then confirms. Only remaining valid items are saved. If any remaining item is invalid, nothing is saved.
 
 **Receipt input**
 
-1. Verified user submits one image, camera photo, or PDF.
+1. Onboarded user submits one image, camera photo, or PDF.
 2. Browser runs PaddleOCR.js or pdf.js and obtains text.
 3. Receipt file is discarded in the client after read.
-4. Frontend sends the extracted text to the backend.
-5. The same quota, parse, confirmation, and save flow as text input then runs.
+4. If extraction fails or returns empty text, the UI shows only an error message. The backend does not call Groq and the quota is not consumed.
+5. If extracted text is non-empty, the frontend sends it to the backend.
+6. The same quota, parse, confirmation, and save flow as text input then runs.
 
 **Manual add / edit**
 
@@ -737,15 +840,29 @@ The app shall provide empty, loading, and error states, and a 404 page.
 2. Frontend sends the form to Express.
 3. Backend validates and saves. Groq is not called. AI quota is not consumed.
 
-### 7.4 Architecture rules
+### 7.5 API contract notes
+
+The API contract shall document, at minimum:
+
+- Auth endpoints for register, login, logout, email verification, resend verification, forgot password, and reset password.
+- Initial-balance setup: create once; reject a second write; reject negative, decimal, or empty values.
+- App endpoints for Home AI input, confirmation save, Dashboard, Transactions, and Settings.
+- For each app endpoint: reject unauthenticated, unverified, and not-yet-onboarded callers.
+- Dashboard balance response: cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month.
+- Transaction list totals: income, expense, and difference for the full filtered result.
+- Quota behavior: count on forward to Groq; do not count pre-Groq rejection; enforce 50 under concurrency.
+
+Exact paths, payload fields, and still-open limits remain TBD until the related open questions are closed and the contract is written.
+
+### 7.6 Architecture rules
 
 - API contract is documented: endpoints, requests, and responses.
 - Business logic lives only in Express.
-- Next.js does not own persistence, quota, or auth decisions.
+- Next.js does not own persistence, quota, initial-balance rules, or auth decisions.
 - Multi-user isolation is enforced in backend queries.
 - Auth is implemented in Express with bcrypt and database sessions. No auth library.
 
-### 7.5 Engineering practices for v1.0.0
+### 7.7 Engineering practices for v1.0.0
 
 - GitHub Projects for issues, labels, and milestones
 - One branch per issue
@@ -766,11 +883,12 @@ Nabu v1.0.0 must run without paid plans. Limits below were checked against publi
 
 | Constraint | Limit | Notes |
 | --- | --- | --- |
-| AI inputs per user per day | 50 | Enforced by the Nabu backend |
+| AI inputs per user per day | 50 | Enforced by the Nabu backend, including parallel requests |
 | Receipt files per AI input | 1 | Image, camera photo, or PDF |
 | Wallets | 1 | Single balance |
 | Currencies | IDR only | |
 | Categories | Built-in lists only | |
+| Initial balance writes | 1 per user | Set once at setup; not an AI input |
 
 ### 8.2 Groq free tier (`openai/gpt-oss-20b`)
 
@@ -879,18 +997,18 @@ If the Nabu repository is private, CI must stay within the GitHub Free included 
 
 | ID | Risk | Impact | Mitigation |
 | --- | --- | --- | --- |
-| R1 | Groq free quota is exhausted. The published free cap is organization-wide and shared by all Nabu users. | AI text and receipt parse fail for every user until the Groq window resets. | Enforce the per-user daily quota in the backend. Keep prompts small. Show a generic AI error when Groq returns 429 or another failure. Do not display remaining quota. Re-check Groq limits before release. Document that v1.0.0 capacity is bounded by the shared Groq free tier. |
+| R1 | Groq free quota is exhausted. The published free cap is organization-wide and shared by all Nabu users. | AI text and receipt parse fail for every user until the Groq window resets. | Enforce the per-user daily quota in the backend, including parallel requests. Count a quota unit when the backend forwards the input to Groq. Keep prompts small. Show only an error message when Groq returns 429 or another failure. Do not display remaining quota. Re-check Groq limits before release. Document that v1.0.0 capacity is bounded by the shared Groq free tier. |
 | R2 | OCR misreads a receipt. | Wrong amount, merchant, or date appears in the draft. | Always show the confirmation screen. Allow edit and delete per item. Never save OCR output without confirmation. Discard the image after read so a bad file is not kept as a source of truth. |
-| R3 | pdf.js or a low-quality photo yields empty or messy text. | Parse fails or returns poor drafts. | Reject empty extracted text with an error. Let the user fall back to Text input or manual add. Keep confirmation mandatory. |
-| R4 | Groq returns invalid JSON or a category outside the built-in lists. | Confirmation cannot be trusted, or save would break category rules. | Backend validates Groq output against the transaction schema. Invalid parse is an AI failure and shows an error. On confirmation, backend re-validates every field before save. |
+| R3 | pdf.js or a low-quality photo yields empty or messy text. | Parse fails or returns poor drafts. | If OCR or PDF extraction fails or returns empty text, the UI shows only an error message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. If messy text still reaches Groq and produces drafts, confirmation remains mandatory. |
+| R4 | Groq returns invalid JSON, no transactions, or a category outside the built-in lists. | Confirmation cannot be trusted, or save would break category rules. | Backend validates Groq output against the transaction schema. A failed parse or a parse with no transactions is an AI failure: the UI shows only an error message and nothing is saved. On confirmation, backend re-validates every remaining field before save and rejects the whole save if any remaining item is invalid. |
 | R5 | Vercel Services is still beta. | Routing, local `vercel dev`, or deploy behavior may change or break. | Pin the documented `services` configuration. Test `/api` rewrites on preview deploys. Keep Express routes prefixed with `/api`. Treat a Services regression as a release blocker. |
 | R6 | Neon Free compute, storage, or transfer limits are hit. | API and auth fail, or writes fail. | Store no receipt files. Keep the schema small. Use Neon scale-to-zero. Watch Neon usage. If compute is suspended, show a generic error. |
 | R7 | Vercel Hobby function, CPU, memory, or deployment limits are hit. | Preview or production deploys pause; API calls fail. | Keep CI and preview deploys within 100 deploys per day. Avoid large server work on the request path beyond Groq parse. Watch Hobby usage. |
 | R8 | Gmail SMTP daily sending limit is hit, or app-password mail is blocked. | Users cannot verify email or reset passwords. | Send mail only for verification and reset. Rate-limit those endpoints. Show a generic error if send fails. Re-verify the 500-per-day Gmail cap at release. |
-| R9 | Informal Indonesian amounts (`15rb`, `20rb`) are parsed incorrectly. | Wrong IDR amounts on the confirmation screen. | Confirmation is mandatory. Amount is editable. Backend rejects non-positive amounts on save. |
-| R10 | Session or token handling bugs leak another user’s data. | Privacy and integrity failure. | Database sessions, httpOnly cookies, per-user query filters, and API tests for cross-user access. |
-| R11 | In-browser OCR is slow or too heavy on a low-end phone. | Receipt capture misses the response-time target. | Measure p95 on a phone browser. If OCR fails, show an error and leave Text input and manual add available. |
-| R12 | Profile photo storage is unspecified and could consume Neon or Vercel limits. | Storage pressure or an accidental paid add-on. | Resolve the open question before implementation. Do not store receipt images under any photo decision. |
+| R9 | Informal Indonesian amounts (`15rb`, `20rb`) are parsed incorrectly. | Wrong IDR amounts on the confirmation screen. | Confirmation is mandatory. Amount is editable. Backend rejects amounts that are not positive integers on save. |
+| R10 | Session or token handling bugs leak another user’s data. | Privacy and integrity failure. | Database sessions, httpOnly cookies, per-user query filters, and API tests for cross-user access. App APIs also reject unverified and not-yet-onboarded callers. |
+| R11 | In-browser OCR is slow or too heavy on a low-end phone. | Receipt capture misses the response-time target, or OCR fails. | Measure p95 on a phone browser. If OCR fails, the UI shows only an error message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. |
+| R12 | Profile photo storage is unspecified and could consume Neon or Vercel limits. | Storage pressure or an accidental paid add-on. | Close Q5 and Q14 before implementing profile photo. Do not store receipt images under any photo decision. Delete the profile photo when the account is deleted. |
 
 ---
 
@@ -913,26 +1031,29 @@ This plan covers **v1.0.0 only**.
 v1.0.0 may be tagged only when all of the following are true:
 
 1. All FR and NFR items in this PRD have passing acceptance checks.
-2. Guests see only the landing page. Verified users can register, verify email, log in, log out, and reset a password.
-3. Unverified users cannot use Home input, Dashboard, Transactions, or Settings.
-4. Text input accepts multi-transaction sentences, including the example `makan 15rb, bensin 20rb`.
-5. Receipt input accepts one image upload, one phone-camera photo, and one PDF / e-receipt.
-6. Receipt files are discarded after read and are not stored.
-7. AI results always open the confirmation screen. Each item can be edited or deleted. Save writes only confirmed items.
-8. The backend rejects the 51st AI input of the day for a user. The UI shows an error and does not show remaining quota.
-9. AI failure shows an error message.
-10. Dashboard month view shows balance, income, expense with previous-month comparison, daily spending limit / safe to spend, category donut, and the four-week income-versus-expense chart.
-11. Daily spending limit can be set from the Dashboard widget and from Settings, and both stay in sync.
-12. Transactions supports search, date / type / category filters, sort by date and amount, filtered totals, numbered pagination, page-size choice, bulk delete with confirmation, manual add, edit in the same side panel, and single delete with confirmation.
-13. Settings supports profile name and photo, password change, daily spending limit, and permanent account deletion after password confirmation.
-14. UI is English, light mode only, desktop sidebar, phone drawer, with empty, loading, error, and 404 states.
-15. Passwords are bcrypt hashes. Sessions are in the database with an httpOnly cookie. Auth is in-house. Tokens are single-use and expire. API endpoints have rate limiting and validation. Users cannot read or change another user’s data.
-16. API contract is documented and matches the deployed `/api` routes.
-17. Business logic is in Express. Next.js is presentation only.
-18. CI is green: lint, type check, and Vitest.
-19. Production deploy on Vercel Services serves `web/` and `api/` on one domain, with Express under `/api`.
-20. Vendor free-tier limits in section 8 have been re-checked. Any **TBD – verify** item that blocks a release criterion is resolved or explicitly accepted in the release notes.
-21. CHANGELOG contains v1.0.0. Tag `v1.0.0` is created.
+2. All product open questions in section 11 are closed before the related module is implemented. Implementation of a module does not start while a product open question that the module depends on is still open.
+3. Guests see only the landing page. Users can register, verify email, log in, log out, and reset a password.
+4. Unverified users cannot use Home input, Dashboard, Transactions, or Settings. App API endpoints reject unauthenticated and unverified callers.
+5. After email verification, the user must save an initial balance before using the app. App pages redirect to setup until that value exists. App API endpoints reject callers who have not saved an initial balance.
+6. Initial balance accepts only an integer IDR value of 0 or more, is saved once, cannot be changed later, is absent from Settings, is not a transaction, and does not consume AI quota.
+7. Text input accepts multi-transaction sentences, including the example `makan 15rb, bensin 20rb`.
+8. Receipt input accepts one image upload, one phone-camera photo, and one PDF / e-receipt. A PDF with no readable text shows only an error message.
+9. Receipt files are discarded after read and are not stored.
+10. AI results always open the confirmation screen when at least one transaction is found. Missing dates default to today. Missing descriptions must be filled before save. Each item can be edited or deleted without a draft-delete dialog. Save writes only remaining items, and writes nothing if any remaining item is invalid. If AI finds no transactions, the UI shows an error and saves nothing.
+11. The backend counts 1 quota unit when it forwards a Text or Receipt input to Groq, including Groq failure and later confirmation cancel. Pre-Groq rejection, including failed or empty browser OCR, does not count. The backend rejects a 51st counted input of the day, including under parallel requests. The UI shows an error and does not show remaining quota.
+12. AI or OCR failure shows only an error message. The Text tab and manual input remain available as usual, with no extra fallback flow.
+13. Dashboard month view shows cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month; income and expense with previous-month comparison; daily spending limit / safe to spend; category donut; and the four-week income-versus-expense chart. If the selected month has no transactions, only the income and expense cards are 0.
+14. Daily spending limit can be set from the Dashboard widget and from Settings, and both stay in sync.
+15. Transactions supports search, date / type / category filters, sort by date and amount, filtered totals of income, expense, and difference, numbered pagination, page-size choice, bulk delete with confirmation, manual add, edit in the same side panel, and single delete of a saved transaction with confirmation. Initial balance does not appear in the table or in those totals.
+16. Settings supports profile name and photo, password change, daily spending limit, and permanent account deletion after password confirmation. Account deletion permanently removes the profile photo.
+17. UI is English, except the eight built-in Indonesian category names; light mode only; desktop sidebar; phone drawer; with empty, loading, error, and 404 states.
+18. Passwords are bcrypt hashes and are rejected when longer than 72 UTF-8 bytes. Sessions are in the database with an httpOnly cookie. Auth is in-house. Tokens are single-use and expire. API endpoints have rate limiting and validation. Users cannot read or change another user’s data.
+19. API contract is documented and matches the deployed `/api` routes, including initial-balance setup and onboarded-user checks.
+20. Business logic is in Express. Next.js is presentation only.
+21. CI is green: lint, type check, and Vitest.
+22. Production deploy on Vercel Services serves `web/` and `api/` on one domain, with Express under `/api`.
+23. Vendor free-tier limits in section 8 have been re-checked. Any **TBD – verify** item that blocks a release criterion is resolved or explicitly accepted in the release notes.
+24. CHANGELOG contains v1.0.0. Tag `v1.0.0` is created.
 
 ### 10.3 Out of this release
 
@@ -942,26 +1063,29 @@ Anything listed as a non-goal, and any feature not written in this PRD, is not p
 
 ## 11. Open questions
 
-These questions must be closed before or during v1.0.0 implementation. They do not add scope beyond this PRD.
+Product open questions must be closed before the related module is implemented. They do not add scope beyond this PRD. Vendor-limit questions marked for release-time verification must be re-checked before tagging v1.0.0.
+
+Closed in this revision:
+
+- Previous Q3 (balance-card comparison) is closed by FR-DATA-02, FR-DASH-01, and FR-DASH-02: balance = initial balance + total income − total expense; the balance card shows cumulative balance through the end of the selected month, compared with cumulative balance at the end of the previous month.
+- Previous Q9 and Q10 (quota counting on confirmation cancel and on browser OCR failure) are closed by the shared AI-input rule, FR-HOME-03, FR-HOME-04, FR-HOME-07, and section 6.2.
 
 | ID | Question | Why it matters |
 | --- | --- | --- |
-| Q1 | Which timezone defines “calendar day” for the 50 AI-input quota and “today” for safe to spend? | Quota reset and daily spend must use one clock. |
-| Q2 | What is the exact four-week window on the Dashboard chart: last four ISO weeks, last 28 days grouped by week, or four weeks inside the selected month? | The chart requirement says four weeks; the Dashboard period is a month. |
-| Q3 | How is previous-month comparison calculated for the balance card: month-end balance versus previous month-end, or another documented formula? | The card must show a comparison, and the formula must be stable. |
-| Q4 | What are the maximum text length, receipt file size, PDF page count, and allowed image MIME types? | Needed for validation and free-tier safety. |
-| Q5 | What are the session lifetime, verification-token lifetime, and reset-token lifetime? | Tokens must expire; durations are not yet specified. |
-| Q6 | Where is the profile photo stored, given that receipt images must not be stored and Neon Free has a 1 GB cap? | Profile photo is in scope; the storage location is not. |
-| Q7 | What numbered page-size options does the Transactions table offer? | Pagination must include a rows-per-page choice. |
-| Q8 | Which fields does transaction text search cover: description only, or also category and amount? | Search behavior must be testable. |
-| Q9 | If Groq parse succeeds but the user cancels confirmation, does that attempt still count toward the 50 daily AI inputs? | Quota accounting must be defined. |
-| Q10 | If the user submits a receipt and in-browser OCR fails before any backend call, does that count as an AI input? | Quota accounting must be defined. |
-| Q11 | What exact English error copy is shown for AI failure and for quota exhaustion? | The UI must show an error and must not show remaining quota. |
-| Q12 | What are the current Groq organization limits on the project’s Limits page, and do they still match the published 10 RPM / 100 RPD / 8K TPM / 200K TPD figures? | Free-tier numbers must be verified, not assumed. |
-| Q13 | What Gmail SMTP host, port, TLS mode, and app-password rules apply to the sending account at setup time? | Email verification and reset depend on this. |
-| Q14 | Will the GitHub repository be public or private, and does GitHub Free compute cover the planned CI load? | CI must stay at zero cost. |
-| Q15 | What Vercel Services beta limits, if any, apply beyond the Hobby plan table? | Services is required for the one-project deploy. |
-| Q16 | What cookie `SameSite` value and session cookie name will the API contract freeze? | Needed for a stable auth contract on one domain. |
+| Q1 | Which timezone defines “calendar day” for the 50 AI-input quota, “today” for safe to spend, and “today” when an AI item has no date? | Quota reset, daily spend, and default dates must use one clock. |
+| Q2 | What is the exact four-week window on the Dashboard chart: last four ISO weeks, last 28 days grouped by week, or four weeks inside the selected month? | FR-DASH-05 cannot be implemented until this window is fixed. |
+| Q3 | What are the maximum text length, receipt file size, PDF page count, and allowed image MIME types? | FR-HOME-03 and FR-HOME-04 validation depend on these limits. |
+| Q4 | What are the session lifetime, verification-token lifetime, and reset-token lifetime? | NFR-SEC-02 and NFR-SEC-03 require expiry; durations are not yet specified. |
+| Q5 | Where is the profile photo stored, given that receipt images must not be stored and Neon Free has a 1 GB cap? | FR-SET-01 cannot be implemented until storage is chosen. |
+| Q6 | What numbered page-size options does the Transactions table offer? | FR-TX-05 requires a rows-per-page choice. |
+| Q7 | Which fields does transaction text search cover: description only, or also category and amount? | FR-TX-01 search behavior must be testable. |
+| Q8 | What exact English error copy is shown for AI failure, OCR / empty PDF failure, no extracted transactions, and quota exhaustion? | The UI must show an error and must not show remaining quota. |
+| Q9 | What are the current Groq organization limits on the project’s Limits page, and do they still match the published 10 RPM / 100 RPD / 8K TPM / 200K TPD figures? | Free-tier numbers must be verified, not assumed. |
+| Q10 | What Gmail SMTP host, port, TLS mode, and app-password rules apply to the sending account at setup time? | Email verification and reset depend on this. |
+| Q11 | Will the GitHub repository be public or private, and does GitHub Free compute cover the planned CI load? | CI must stay at zero cost. |
+| Q12 | What Vercel Services beta limits, if any, apply beyond the Hobby plan table? | Services is required for the one-project deploy. |
+| Q13 | What cookie `SameSite` value and session cookie name will the API contract freeze? | Needed for a stable auth contract on one domain. |
+| Q14 | What profile-photo formats and maximum file size are allowed, and what is the maximum display-name length? | FR-SET-01 validation depends on these limits. |
 
 ---
 

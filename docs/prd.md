@@ -353,27 +353,26 @@ The Text tab shall accept a free-text sentence that may contain several transact
 
 - Given an onboarded user on the Text tab, when they submit `makan 15rb, bensin 20rb`, then the backend forwards the text to Groq and, on a successful parse with at least one transaction, the confirmation screen lists the extracted items.
 - Given an onboarded user, when they submit empty or whitespace-only text, then the request is rejected, no Groq call is made, and the daily AI quota is not consumed.
-- Given an onboarded user, when they submit text longer than 1000 characters, then the request is rejected with a validation error, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when they submit text longer than 1000 characters, then the request is rejected, no Groq call is made, the daily AI quota is not consumed, and the UI shows: `That text is too long. Please keep it to 1000 characters or fewer.`
 - Given an onboarded user, when they submit text of 1000 characters or fewer that is otherwise valid, then the backend may forward it to Groq.
 - Checklist: one text submission that the backend forwards to Groq counts as 1 AI input, even if several transactions are extracted, Groq fails, or the user later cancels confirmation.
 
 #### FR-HOME-04 Receipt input
 
-The Receipt tab shall accept one photo upload, one photo taken with a phone camera, or one PDF / e-receipt. A receipt image is limited to 5 MB. A PDF is limited to 1 page.
+The Receipt tab shall accept one photo upload, one photo taken with a phone camera, or one PDF / e-receipt. Accepted receipt images are JPG, JPEG, PNG, and WEBP, each limited to 5 MB. A PDF is limited to 5 MB and 1 page.
 
 **Acceptance criteria**
 
-- Given an onboarded user on the Receipt tab, when they upload one image file of an allowed type and 5 MB or smaller, then the file is read in the browser and, if extracted text is non-empty, that text is sent to the backend for parse. Allowed image types are TBD (see Q1).
+- Given an onboarded user on the Receipt tab, when they upload one JPG, JPEG, PNG, or WEBP file of 5 MB or smaller, then the file is read in the browser and, if extracted text is non-empty, that text is sent to the backend for parse.
 - Given an onboarded user on a phone, when they capture one photo with the device camera, then the same receipt flow runs, including the 5 MB image limit.
-- Given an onboarded user, when they submit one 1-page PDF / e-receipt with readable text, then the PDF is read in the browser with pdf.js and the extracted text is sent to the backend for parse.
-- Given an onboarded user, when they submit a PDF with more than 1 page, then the input is rejected with an error, no Groq call is made, and the daily AI quota is not consumed.
-- Given an onboarded user, when they submit a PDF with no readable text, then the UI shows only an error message, no Groq call is made, and the daily AI quota is not consumed.
-- Given an onboarded user, when browser OCR or PDF extraction fails or returns empty text, then the UI shows only an error message, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when they submit one PDF / e-receipt of 5 MB or smaller, with 1 page and readable text, then the PDF is read in the browser with pdf.js and the extracted text is sent to the backend for parse.
+- Given an onboarded user, when they submit a PDF with more than 1 page, then the input is rejected, no Groq call is made, the daily AI quota is not consumed, and the UI shows: `This PDF has more than one page. Please upload a 1-page PDF.`
+- Given an onboarded user, when they submit a PDF with no readable text, then the UI shows `We couldn't read any text from that file. Try a clearer photo or a different PDF.`, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when browser OCR or PDF extraction fails or returns empty text, then the UI shows `We couldn't read any text from that file. Try a clearer photo or a different PDF.`, no Groq call is made, and the daily AI quota is not consumed.
 - Given an onboarded user, when they try to submit more than one file in a single receipt input, then the extra files are rejected, no Groq call is made, and the daily AI quota is not consumed.
-- Given an onboarded user, when they submit an unsupported file type or an image larger than 5 MB, then the input is rejected with an error, no Groq call is made, and the daily AI quota is not consumed.
+- Given an onboarded user, when they submit an unsupported file type, an image larger than 5 MB, or a PDF larger than 5 MB, then the input is rejected, no Groq call is made, the daily AI quota is not consumed, and the UI shows: `That file can't be used. Please upload a JPG, PNG, or WEBP image up to 5 MB, or a 1-page PDF up to 5 MB.`
 - Checklist: one receipt submission that the backend forwards to Groq counts as 1 AI input, whether Groq succeeds, Groq fails, or the user later cancels confirmation.
 - Checklist: after the receipt is read, the image or PDF is discarded. Only extracted transaction data may be stored. Receipt files are not stored.
-- Checklist: PDF file-size limit, if any beyond the 1-page rule, is TBD (see Q2).
 
 #### FR-HOME-05 Confirmation screen before save
 
@@ -383,7 +382,7 @@ AI results shall always appear on a confirmation screen before any transaction i
 
 - Given a successful AI parse that returns at least one transaction, when the response returns, then the user sees a confirmation screen listing every extracted item with date, type, category, amount, and description.
 - Given an extracted item with no date, when the confirmation screen is shown, then that item’s date is set to today in the user’s browser timezone.
-- Given an AI parse that finds no transactions, when the response returns, then the UI shows an error message, no confirmation save occurs, and nothing is stored.
+- Given an AI parse that finds no transactions, when the response returns, then the UI shows `We couldn't find any transactions in that input. Try rephrasing, or use a clearer receipt.`, no confirmation save occurs, and nothing is stored.
 - Given an extracted item with no description, when the user tries to save, then save is blocked until the user fills the description or removes the item.
 - Given a confirmation screen, when the user has not confirmed save, then no transaction from that parse is written to the database.
 - Given a confirmation screen, when the user confirms save, then only the items still present on the screen, with their current edited values, are saved.
@@ -409,10 +408,10 @@ The system shall allow 50 AI inputs per user per calendar day. The quota day res
 
 **Acceptance criteria**
 
-- Given a user who already has 50 counted AI inputs on the current GMT+8 calendar day, when they submit another Text or Receipt input that would be forwarded to Groq, then the backend rejects the request, no Groq parse is performed, the daily AI quota is not increased, and the UI shows an error message.
+- Given a user who already has 50 counted AI inputs on the current GMT+8 calendar day, when they submit another Text or Receipt input that would be forwarded to Groq, then the backend rejects the request, no Groq parse is performed, the daily AI quota is not increased, and the UI shows: `You've reached today's capture limit. You can still add a transaction manually.`
 - Given a user under the daily quota, when the backend forwards an input to Groq, then that input counts as 1, whether Groq succeeds, Groq fails, or the user later cancels confirmation.
-- Given a user under the daily quota, when Groq or the parse step fails, then the UI shows only an error message and no confirmation save occurs.
-- Given a submission rejected before the backend forwards it to Groq, including empty text, text longer than 1000 characters, failed or empty browser OCR, a PDF with no readable text, an image larger than 5 MB, or a PDF longer than 1 page, when the rejection happens, then the daily AI quota is not consumed.
+- Given a user under the daily quota, when Groq or the parse step fails, then the UI shows `We couldn't read that just now. Please try again.`, and no confirmation save occurs.
+- Given a submission rejected before the backend forwards it to Groq, including empty text, text longer than 1000 characters, failed or empty browser OCR, a PDF with no readable text, an unsupported file type, an image larger than 5 MB, a PDF larger than 5 MB, or a PDF longer than 1 page, when the rejection happens, then the daily AI quota is not consumed.
 - Given two or more AI-input requests from the same user that arrive in parallel, when the backend processes them, then the counted total for that user on that GMT+8 calendar day cannot exceed 50.
 - Given any quota or AI failure, when the error is shown, then the UI does not display remaining quota, used quota, or a quota counter.
 - Given two users in different browser timezones, when the clock reaches 00:00 GMT+8, then both users’ daily AI quotas reset, regardless of each browser’s local midnight.
@@ -538,17 +537,17 @@ The Dashboard shall show a donut chart of expenses by category for the selected 
 
 #### FR-DASH-05 Weekly income vs expense in the selected month
 
-The Dashboard shall show a grouped bar chart of weekly income versus expense for the weeks inside the selected month. The chart has 4 to 5 bars.
+The Dashboard shall show a grouped bar chart of weekly income versus expense for the weeks inside the selected month. Weeks start on Sunday. The chart has 4 to 5 bars.
 
 **Acceptance criteria**
 
-- Given an onboarded user on Dashboard, when the page loads, then a grouped bar chart shows income and expense for each week inside the selected month.
-- Given a selected month, when the chart is shown, then it contains 4 or 5 week bars, matching the weeks that fall in that month.
+- Given an onboarded user on Dashboard, when the page loads, then a grouped bar chart shows income and expense for each Sunday-start week inside the selected month.
+- Given a selected month, when the chart is shown, then it contains 4 or 5 week bars, matching the Sunday-start weeks that fall in that month.
 - Given a week in the selected month with no transactions, when the chart is shown, then that week appears as zero rather than being omitted.
 - Checklist: the chart uses IDR amounts.
 - Checklist: initial balance is not included in the chart.
 - Checklist: only transactions dated in the selected month are included in that month’s week bars.
-- Checklist: the week-start day used to split the selected month is TBD (see Q3). Once closed, it is documented in the API contract and applied consistently.
+- Checklist: each week starts on Sunday and ends on Saturday. The API contract documents this week rule.
 
 ### 5.6 Transactions
 
@@ -652,13 +651,16 @@ Every delete of a saved transaction, single or bulk, shall be preceded by a conf
 
 #### FR-SET-01 Edit profile name
 
-Settings shall allow the user to edit profile name only. The UI shows an avatar made from the name initials. Settings shall not allow the user to change the initial balance.
+Settings shall allow the user to edit profile name only. The product sets no maximum name length. The name is required and cannot be only spaces. The UI shows an avatar made from the name initials. Settings shall not allow the user to change the initial balance.
 
 **Acceptance criteria**
 
-- Given an onboarded user, when they save a valid display name, then the new name is stored and shown in the UI. Display-name length limit is TBD (see Q4).
-- Given a saved display name, when Settings or the app chrome shows the profile, then the avatar displays initials derived from that name. The exact initials rule is TBD (see Q5).
-- Given an invalid name, when they save, then the change is rejected with an error.
+- Given an onboarded user, when they save a display name that is not empty and not only spaces, then the full name is stored and shown in the UI.
+- Given an empty name or a name that is only spaces, when they save, then the change is rejected with an error.
+- Checklist: the product does not reject a name for being too long.
+- Given a saved name that is too long for the available layout, when the UI shows that name, then the visible text is truncated with an ellipsis and the layout is not broken.
+- Given a name with two or more words, when the avatar is shown, then it displays the first letter of the first two words, in capitals. Example: `Made Aditya` → `MA`.
+- Given a name with only one word, when the avatar is shown, then it displays the first letter of that word, in capitals.
 - Checklist: Settings has no initial-balance field.
 - Checklist: receipt files are never stored.
 
@@ -716,6 +718,26 @@ The app shall provide empty, loading, and error states, and a 404 page.
 - Given a failed request, when the page cannot load data, then an error state is shown.
 - Given an unknown route, when the user opens it, then a 404 page is shown.
 
+#### FR-UI-03 User-facing error messages
+
+Capture and quota errors shall use the English copy below. Messages are short, clear, and friendly. They do not show remaining AI quota.
+
+| Case | Message |
+| --- | --- |
+| AI failed | We couldn't read that just now. Please try again. |
+| OCR / PDF empty or unreadable | We couldn't read any text from that file. Try a clearer photo or a different PDF. |
+| No transactions detected | We couldn't find any transactions in that input. Try rephrasing, or use a clearer receipt. |
+| File too large or unsupported format | That file can't be used. Please upload a JPG, PNG, or WEBP image up to 5 MB, or a 1-page PDF up to 5 MB. |
+| PDF has more than 1 page | This PDF has more than one page. Please upload a 1-page PDF. |
+| Text longer than 1000 characters | That text is too long. Please keep it to 1000 characters or fewer. |
+| Daily AI quota exhausted | You've reached today's capture limit. You can still add a transaction manually. |
+
+**Acceptance criteria**
+
+- Given each case in the table, when that error occurs, then the UI shows the matching message.
+- Checklist: none of these messages display remaining, used, or total daily AI quota.
+- Checklist: after any of these errors, the Text tab and manual transaction input remain available as usual.
+
 ---
 
 ## 6. Non-functional requirements
@@ -727,7 +749,7 @@ The app shall provide empty, loading, and error states, and a 404 page.
 | NFR-SEC-01 | Passwords are hashed with bcrypt. Passwords longer than 72 UTF-8 bytes are rejected. | Checklist: stored password values are bcrypt hashes. Plaintext passwords are not stored or logged. Given a password longer than 72 UTF-8 bytes, when it is submitted, then it is rejected. |
 | NFR-SEC-02 | Sessions are stored in the database and sent as the `nabu_session` cookie. Auth is built in-house, without an auth library. Session lifetime is 30 days. | Checklist: session records live in PostgreSQL. The session cookie is named `nabu_session` and is `HttpOnly`. No third-party auth library is used. Given a session older than 30 days, when it is used, then it is rejected. |
 | NFR-SEC-03 | Email verification and password-reset tokens are single-use and expire. Verification tokens expire after 24 hours. Reset tokens expire after 30 minutes. | Given a used or expired token, when it is submitted, then it is rejected. Given a successful use, when the same token is submitted again, then it is rejected. Given a verification token older than 24 hours, or a reset token older than 30 minutes, when it is submitted, then it is rejected. |
-| NFR-SEC-04 | Every API endpoint has rate limiting and input validation. | Checklist: each documented `/api` endpoint validates input and applies a rate limit. Invalid input returns a 4xx error. Excess traffic returns a rate-limit error. Text input longer than 1000 characters is rejected. Receipt images larger than 5 MB are rejected. PDFs longer than 1 page are rejected. |
+| NFR-SEC-04 | Every API endpoint has rate limiting and input validation. | Checklist: each documented `/api` endpoint validates input and applies a rate limit. Invalid input returns a 4xx error. Excess traffic returns a rate-limit error. Text input longer than 1000 characters is rejected. Receipt images must be JPG, JPEG, PNG, or WEBP and at most 5 MB. PDFs must be at most 5 MB and 1 page. Display name is required and cannot be only spaces. |
 | NFR-SEC-05 | Data is isolated per user. | Given two users, when either user calls list, read, update, or delete APIs, then only that user’s rows, initial balance, and profile data are returned or changed. |
 | NFR-SEC-06 | Session cookies are suitable for a same-domain web app. | Checklist: the `nabu_session` cookie uses `HttpOnly`, `Secure`, and `SameSite=Lax`, and those attributes are documented in the API contract. |
 | NFR-SEC-07 | App API endpoints reject callers who are not logged in, whose email is not verified, or who have not saved an initial balance. | Given any of those three states, when an app API endpoint is called, then the request is rejected and no private app data is returned. |
@@ -762,7 +784,7 @@ The app shall provide empty, loading, and error states, and a 404 page.
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| NFR-ARC-01 | The API contract (endpoint list, request, response) is documented and stable. | Checklist: a contract document lists every `/api` endpoint with method, path, auth requirement, verification requirement, initial-balance requirement, request shape, and response shape. The contract includes the initial-balance setup endpoint and states that the value cannot be updated later. The contract documents `nabu_session`, the 30-day session lifetime, 24-hour verification tokens, 30-minute reset tokens, 1000-character text input, 5 MB receipt images, 1-page PDFs, description-only search, page sizes 10 / 25 / 50 with default 10, GMT+8 quota reset, and browser-timezone “today” for the spending widget and AI default dates. Breaking changes are not made without a contract update. |
+| NFR-ARC-01 | The API contract (endpoint list, request, response) is documented and stable. | Checklist: a contract document lists every `/api` endpoint with method, path, auth requirement, verification requirement, initial-balance requirement, request shape, and response shape. The contract includes the initial-balance setup endpoint and states that the value cannot be updated later. The contract documents `nabu_session`, the 30-day session lifetime, 24-hour verification tokens, 30-minute reset tokens, 1000-character text input, JPG / JPEG / PNG / WEBP receipt images up to 5 MB, PDFs up to 5 MB and 1 page, description-only search, page sizes 10 / 25 / 50 with default 10, Sunday-start weeks on the Dashboard chart, GMT+8 quota reset, and browser-timezone “today” for the spending widget and AI default dates. Breaking changes are not made without a contract update. |
 | NFR-ARC-02 | All business logic lives in the Express backend. The Next.js frontend is presentation only. | Checklist: quota enforcement, GMT+8 quota-day calculation, auth, validation, initial-balance rules, balance math, category rules, and persistence are implemented in `api/`. `web/` does not contain a second copy of those rules as the source of truth. Browser timezone is used only for display rules that this PRD assigns to the browser. |
 | NFR-ARC-03 | All Express routes use the `/api` prefix. | Checklist: every backend HTTP route is under `/api`. |
 
@@ -770,8 +792,8 @@ The app shall provide empty, loading, and error states, and a 404 page.
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| NFR-REL-01 | AI, OCR, email, or database failure returns a controlled error to the user. | Given an AI or OCR failure, when the user performs the related action, then the UI shows only an error message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. No partial AI result is saved without confirmation. |
-| NFR-REL-02 | CI runs lint, type check, and test on GitHub Actions. | Checklist: pull requests run lint, type check, and Vitest unit tests. |
+| NFR-REL-01 | AI, OCR, email, or database failure returns a controlled error to the user. | Given an AI or OCR failure, when the user performs the related action, then the UI shows only the matching FR-UI-03 message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. No partial AI result is saved without confirmation. |
+| NFR-REL-02 | CI runs lint, type check, and test on GitHub Actions. The repository is public, so standard GitHub-hosted runners for this CI are free. | Checklist: pull requests run lint, type check, and Vitest unit tests on the public repository. |
 | NFR-REL-03 | Each pull request gets a Vercel preview deployment. | Checklist: opening a PR produces a preview URL for that change. |
 
 ### 6.7 Privacy
@@ -803,7 +825,7 @@ The app shall provide empty, loading, and error states, and a 404 page.
 | Database | Neon PostgreSQL | Users, initial balance, sessions, tokens, transactions, daily limits, AI quota counters |
 | ORM | Prisma | Schema and queries from the Express backend |
 | Receipt OCR | PaddleOCR.js in the browser | Reads one receipt image or camera photo in the client |
-| PDF text | pdf.js in the browser | Reads one 1-page PDF / e-receipt in the client |
+| PDF text | pdf.js in the browser | Reads one PDF / e-receipt of at most 5 MB and 1 page in the client |
 | Parse | Groq, model `gpt-oss-20b` | Backend sends OCR or user text to Groq and receives transaction JSON |
 | Email | Gmail SMTP with an app password | Verification and password-reset messages |
 | Tests | Vitest | Unit tests |
@@ -838,15 +860,15 @@ The app shall provide empty, loading, and error states, and a 404 page.
 3. Backend checks session, verification, initial balance, validation, rate limit, and daily AI quota for the current GMT+8 day.
 4. If the request is accepted for parse, the backend counts 1 AI input and calls Groq `gpt-oss-20b`.
 5. If Groq returns at least one transaction, the frontend shows the confirmation screen. Missing dates default to today in the browser timezone. Missing descriptions must be filled by the user.
-6. If Groq fails or finds no transactions, the UI shows only an error message. The counted quota is not reversed.
+6. If Groq fails or finds no transactions, the UI shows only the matching FR-UI-03 message. The counted quota is not reversed.
 7. User edits or deletes draft items, then confirms. Only remaining valid items are saved. If any remaining item is invalid, nothing is saved.
 
 **Receipt input**
 
-1. Onboarded user submits one image of at most 5 MB, one camera photo, or one 1-page PDF.
+1. Onboarded user submits one JPG, JPEG, PNG, or WEBP image of at most 5 MB, one camera photo, or one PDF of at most 5 MB and 1 page.
 2. Browser runs PaddleOCR.js or pdf.js and obtains text.
 3. Receipt file is discarded in the client after read.
-4. If extraction fails or returns empty text, the UI shows only an error message. The backend does not call Groq and the quota is not consumed.
+4. If extraction fails or returns empty text, the UI shows only the FR-UI-03 message. The backend does not call Groq and the quota is not consumed.
 5. If extracted text is non-empty, the frontend sends it to the backend.
 6. The same quota, parse, confirmation, and save flow as text input then runs.
 
@@ -866,16 +888,17 @@ The API contract shall document, at minimum:
 - Initial-balance setup: create once; reject a second write; reject negative, decimal, or empty values.
 - App endpoints for Home AI input, confirmation save, Dashboard, Transactions, and Settings.
 - For each app endpoint: reject unauthenticated, unverified, and not-yet-onboarded callers.
-- Text input maximum 1000 characters; receipt image maximum 5 MB; PDF maximum 1 page.
+- Text input maximum 1000 characters; receipt images JPG, JPEG, PNG, or WEBP up to 5 MB; PDF up to 5 MB and 1 page.
 - Dashboard balance response: cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month.
-- Dashboard weekly chart: income versus expense for the weeks inside the selected month, 4 to 5 bars.
+- Dashboard weekly chart: income versus expense for the Sunday-start weeks inside the selected month, 4 to 5 bars.
 - Daily spending widget: “today” uses the browser timezone.
 - AI confirmation: a missing date defaults to today in the browser timezone.
 - Transaction list: description-only search; page sizes 10, 25, and 50; default 10; totals of income, expense, and difference for the full filtered result.
 - Quota behavior: count on forward to Groq; do not count pre-Groq rejection; enforce 50 under concurrency; reset at 00:00 GMT+8 on the backend.
-- Settings profile update: name only. No photo upload.
+- Settings profile update: name only. Name is required, cannot be only spaces, and has no product maximum length.
+- User-facing capture and quota errors use the copy in FR-UI-03.
 
-Exact paths and payload fields remain to be written in the contract. Limits that are still undecided stay TBD in section 11.
+Exact paths and payload fields remain to be written in the contract.
 
 ### 7.6 Architecture rules
 
@@ -910,8 +933,11 @@ Nabu v1.0.0 must run without paid plans. Limits below were checked against publi
 | --- | --- | --- |
 | AI inputs per user per day | 50 | Enforced by the Nabu backend, including parallel requests; day resets at 00:00 GMT+8 |
 | Text input length | 1000 characters | Rejected before Groq; does not consume quota |
+| Receipt image types | JPG, JPEG, PNG, WEBP | Other types rejected before Groq; do not consume quota |
 | Receipt image size | 5 MB | Rejected before Groq; does not consume quota |
+| PDF size | 5 MB | Rejected before Groq; does not consume quota |
 | PDF length | 1 page | Rejected before Groq; does not consume quota |
+| Display name length | No product maximum | Name is required and cannot be only spaces |
 | Receipt files per AI input | 1 | Image, camera photo, or PDF |
 | Transaction page sizes | 10, 25, 50 | Default 10 |
 | Wallets | 1 | Single balance |
@@ -1004,14 +1030,14 @@ Source: [GitHub Actions billing](https://docs.github.com/en/billing/concepts/pro
 | Artifact storage on GitHub Free | 500 MB |
 | Cache storage | 10 GB per repository |
 
-If the Nabu repository is private, CI must stay within the GitHub Free included compute. Exact minute equivalent: TBD – verify from the billing dashboard, because GitHub now expresses included compute as a dollar amount.
+The Nabu repository is public. Standard GitHub-hosted runners in a public repository are free, so CI for v1.0.0 does not consume the private-repository included compute.
 
 ### 8.8 Client-side libraries
 
 | Library | Cost | Limit |
 | --- | --- | --- |
 | PaddleOCR.js | Runs in the browser | Model download size and device memory: TBD – verify |
-| pdf.js | Runs in the browser | Product rule: PDF input is limited to 1 page. Library memory behavior on low-end devices: TBD – verify |
+| pdf.js | Runs in the browser | Product rule: PDF input is limited to 5 MB and 1 page. Library memory behavior on low-end devices: TBD – verify |
 
 ### 8.9 Zero-cost operating rules
 
@@ -1026,17 +1052,17 @@ If the Nabu repository is private, CI must stay within the GitHub Free included 
 
 | ID | Risk | Impact | Mitigation |
 | --- | --- | --- | --- |
-| R1 | Groq free quota is exhausted. The published free cap is organization-wide and shared by all Nabu users. | AI text and receipt parse fail for every user until the Groq window resets. | Enforce the per-user daily quota in the backend, including parallel requests. Count a quota unit when the backend forwards the input to Groq. Reset the product quota at 00:00 GMT+8. Keep prompts small. Show only an error message when Groq returns 429 or another failure. Do not display remaining quota. Re-check Groq limits before release. Document that v1.0.0 capacity is bounded by the shared Groq free tier. |
+| R1 | Groq free quota is exhausted. The published free cap is organization-wide and shared by all Nabu users. | AI text and receipt parse fail for every user until the Groq window resets. | Enforce the per-user daily quota in the backend, including parallel requests. Count a quota unit when the backend forwards the input to Groq. Reset the product quota at 00:00 GMT+8. Keep prompts small. Show only the FR-UI-03 AI-failure or quota message when Groq returns 429 or another failure. Do not display remaining quota. Re-check Groq limits before release. Document that v1.0.0 capacity is bounded by the shared Groq free tier. |
 | R2 | OCR misreads a receipt. | Wrong amount, merchant, or date appears in the draft. | Always show the confirmation screen. Allow edit and delete per item. Never save OCR output without confirmation. Discard the image after read so a bad file is not kept as a source of truth. |
-| R3 | pdf.js or a low-quality photo yields empty or messy text. | Parse fails or returns poor drafts. | If OCR or PDF extraction fails or returns empty text, the UI shows only an error message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. If messy text still reaches Groq and produces drafts, confirmation remains mandatory. |
-| R4 | Groq returns invalid JSON, no transactions, or a category outside the built-in lists. | Confirmation cannot be trusted, or save would break category rules. | Backend validates Groq output against the transaction schema. A failed parse or a parse with no transactions is an AI failure: the UI shows only an error message and nothing is saved. On confirmation, backend re-validates every remaining field before save and rejects the whole save if any remaining item is invalid. |
+| R3 | pdf.js or a low-quality photo yields empty or messy text. | Parse fails or returns poor drafts. | If OCR or PDF extraction fails or returns empty text, the UI shows only the FR-UI-03 message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. If messy text still reaches Groq and produces drafts, confirmation remains mandatory. |
+| R4 | Groq returns invalid JSON, no transactions, or a category outside the built-in lists. | Confirmation cannot be trusted, or save would break category rules. | Backend validates Groq output against the transaction schema. A failed parse or a parse with no transactions is an AI failure: the UI shows only the matching FR-UI-03 message and nothing is saved. On confirmation, backend re-validates every remaining field before save and rejects the whole save if any remaining item is invalid. |
 | R5 | Vercel Services is still beta. | Routing, local `vercel dev`, or deploy behavior may change or break. | Pin the documented `services` configuration. Test `/api` rewrites on preview deploys. Keep Express routes prefixed with `/api`. Treat a Services regression as a release blocker. |
 | R6 | Neon Free compute, storage, or transfer limits are hit. | API and auth fail, or writes fail. | Store no receipt files. Keep the schema small. Use Neon scale-to-zero. Watch Neon usage. If compute is suspended, show a generic error. |
 | R7 | Vercel Hobby function, CPU, memory, or deployment limits are hit. | Preview or production deploys pause; API calls fail. | Keep CI and preview deploys within 100 deploys per day. Avoid large server work on the request path beyond Groq parse. Watch Hobby usage. |
 | R8 | Gmail SMTP daily sending limit is hit, or app-password mail is blocked. | Users cannot verify email or reset passwords. | Send mail only for verification and reset. Rate-limit those endpoints. Show a generic error if send fails. Re-verify the 500-per-day Gmail cap at release. |
 | R9 | Informal Indonesian amounts (`15rb`, `20rb`) are parsed incorrectly. | Wrong IDR amounts on the confirmation screen. | Confirmation is mandatory. Amount is editable. Backend rejects amounts that are not positive integers on save. |
 | R10 | Session or token handling bugs leak another user’s data. | Privacy and integrity failure. | Database sessions, `nabu_session` cookie with `HttpOnly`, `Secure`, and `SameSite=Lax`, per-user query filters, and API tests for cross-user access. App APIs also reject unverified and not-yet-onboarded callers. |
-| R11 | In-browser OCR is slow or too heavy on a low-end phone. | Receipt capture misses the response-time target, or OCR fails. | Measure p95 on a phone browser. If OCR fails, the UI shows only an error message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. |
+| R11 | In-browser OCR is slow or too heavy on a low-end phone. | Receipt capture misses the response-time target, or OCR fails. | Measure p95 on a phone browser. If OCR fails, the UI shows only the FR-UI-03 message. The Text tab and manual transaction input remain available as usual. No extra fallback flow is added. |
 | R12 | Salah input saldo awal tidak bisa dikoreksi. | A wrong starting balance permanently skews the user’s cumulative balance. | This risk is known and accepted for v1.0.0. Initial balance is saved once and cannot be changed. Setup validation still rejects negative, decimal, and empty values. |
 
 ---
@@ -1060,26 +1086,26 @@ This plan covers **v1.0.0 only**.
 v1.0.0 may be tagged only when all of the following are true:
 
 1. All FR and NFR items in this PRD have passing acceptance checks.
-2. All remaining product open questions in section 11 are closed before the related module is implemented. Implementation of a module does not start while a product open question that the module depends on is still open. Technical-verification questions are checked during implementation.
+2. Product open questions are closed. Technical-verification questions in section 11 are checked during implementation.
 3. Guests see only the landing page. Users can register, verify email, log in, log out, and reset a password. Verification tokens expire after 24 hours. Reset tokens expire after 30 minutes. Sessions last 30 days.
 4. Unverified users cannot use Home input, Dashboard, Transactions, or Settings. App API endpoints reject unauthenticated and unverified callers.
 5. After email verification, the user must save an initial balance before using the app. App pages redirect to setup until that value exists. App API endpoints reject callers who have not saved an initial balance.
 6. Initial balance accepts only an integer IDR value of 0 or more, is saved once, cannot be changed at all, is absent from Settings, is not a transaction, and does not consume AI quota.
-7. Text input accepts multi-transaction sentences, including the example `makan 15rb, bensin 20rb`, and rejects text longer than 1000 characters without consuming quota.
-8. Receipt input accepts one image upload of at most 5 MB, one phone-camera photo, and one 1-page PDF / e-receipt. A PDF with no readable text, or with more than 1 page, shows an error and does not consume quota.
+7. Text input accepts multi-transaction sentences, including the example `makan 15rb, bensin 20rb`, and rejects text longer than 1000 characters without consuming quota, using the FR-UI-03 message.
+8. Receipt input accepts one JPG, JPEG, PNG, or WEBP image of at most 5 MB, one phone-camera photo, and one PDF / e-receipt of at most 5 MB and 1 page. Unsupported, oversized, empty, unreadable, or multi-page files show the matching FR-UI-03 message and do not consume quota.
 9. Receipt files are discarded after read and are not stored.
-10. AI results always open the confirmation screen when at least one transaction is found. Missing dates default to today in the browser timezone. Missing descriptions must be filled before save. Each item can be edited or deleted without a draft-delete dialog. Save writes only remaining items, and writes nothing if any remaining item is invalid. If AI finds no transactions, the UI shows an error and saves nothing.
-11. The backend counts 1 quota unit when it forwards a Text or Receipt input to Groq, including Groq failure and later confirmation cancel. Pre-Groq rejection, including failed or empty browser OCR, does not count. The backend rejects a 51st counted input of the GMT+8 day, including under parallel requests. Quota reset at 00:00 GMT+8 does not depend on browser timezone. The UI shows an error and does not show remaining quota.
-12. AI or OCR failure shows only an error message. The Text tab and manual input remain available as usual, with no extra fallback flow.
-13. Dashboard month view shows cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month; income and expense with previous-month comparison; daily spending limit / safe to spend using the browser timezone for “today”; category donut; and weekly income versus expense for the weeks inside the selected month, with 4 to 5 bars. If the selected month has no transactions, only the income and expense cards are 0.
+10. AI results always open the confirmation screen when at least one transaction is found. Missing dates default to today in the browser timezone. Missing descriptions must be filled before save. Each item can be edited or deleted without a draft-delete dialog. Save writes only remaining items, and writes nothing if any remaining item is invalid. If AI finds no transactions, the UI shows the FR-UI-03 message and saves nothing.
+11. The backend counts 1 quota unit when it forwards a Text or Receipt input to Groq, including Groq failure and later confirmation cancel. Pre-Groq rejection, including failed or empty browser OCR, does not count. The backend rejects a 51st counted input of the GMT+8 day, including under parallel requests. Quota reset at 00:00 GMT+8 does not depend on browser timezone. The UI shows the FR-UI-03 quota message and does not show remaining quota.
+12. AI or OCR failure shows only the matching FR-UI-03 message. The Text tab and manual input remain available as usual, with no extra fallback flow.
+13. Dashboard month view shows cumulative balance through the end of the selected month, including initial balance, compared with cumulative balance at the end of the previous month; income and expense with previous-month comparison; daily spending limit / safe to spend using the browser timezone for “today”; category donut; and weekly income versus expense for the Sunday-start weeks inside the selected month, with 4 to 5 bars. If the selected month has no transactions, only the income and expense cards are 0.
 14. Daily spending limit can be set from the Dashboard widget and from Settings, and both stay in sync.
 15. Transactions supports description-only search, date / type / category filters, sort by date and amount, filtered totals of income, expense, and difference, numbered pagination, page sizes 10 / 25 / 50 with default 10, bulk delete with confirmation, manual add, edit in the same side panel, and single delete of a saved transaction with confirmation. Initial balance does not appear in the table or in those totals.
-16. Settings supports profile name edit with a name-initials avatar, password change, daily spending limit, and permanent account deletion after password confirmation.
+16. Settings supports profile name edit with a name-initials avatar, password change, daily spending limit, and permanent account deletion after password confirmation. Name is required, cannot be only spaces, has no product maximum length, and is truncated with an ellipsis in the UI when needed. Avatar initials follow FR-SET-01.
 17. UI is English, except the eight built-in Indonesian category names; light mode only; desktop sidebar; phone drawer; with empty, loading, error, and 404 states.
 18. Passwords are bcrypt hashes and are rejected when longer than 72 UTF-8 bytes. Sessions are in the database. The session cookie is `nabu_session` with `HttpOnly`, `Secure`, and `SameSite=Lax`. Auth is in-house. Tokens are single-use and expire. API endpoints have rate limiting and validation. Users cannot read or change another user’s data.
 19. API contract is documented and matches the deployed `/api` routes, including initial-balance setup, onboarded-user checks, cookie attributes, token lifetimes, input limits, search, and page sizes.
 20. Business logic is in Express. Next.js is presentation only.
-21. CI is green: lint, type check, and Vitest.
+21. CI is green: lint, type check, and Vitest. The repository is public, so this CI uses free standard GitHub-hosted runners.
 22. Production deploy on Vercel Services serves `web/` and `api/` on one domain, with Express under `/api`.
 23. Vendor free-tier limits in section 8 have been re-checked. Any **TBD – verify** item that blocks a release criterion is resolved or explicitly accepted in the release notes.
 24. CHANGELOG contains v1.0.0. Tag `v1.0.0` is created.
@@ -1092,38 +1118,24 @@ Anything listed as a non-goal, and any feature not written in this PRD, is not p
 
 ## 11. Open questions
 
-Remaining product open questions must be closed before the related module is implemented. They do not add scope beyond this PRD. Technical-verification questions are checked during implementation and re-checked before tagging v1.0.0.
+Product open questions are closed. The remaining items are technical verification only. They are checked during implementation and re-checked before tagging v1.0.0. They do not add scope beyond this PRD.
 
 Closed in this revision:
 
-- Timezone for AI quota is closed: reset at 00:00 GMT+8 (UTC+8) for every user, counted on the backend, independent of browser timezone.
-- Timezone for display is closed: “today” for the daily spending-limit widget and the default date for an AI item with no date follow the user’s browser timezone.
-- Dashboard chart window is closed: FR-DASH-05 shows weekly income versus expense for the weeks inside the selected month, with 4 to 5 bars.
-- Text maximum length is closed: 1000 characters.
-- Receipt image maximum size is closed: 5 MB.
-- PDF page limit is closed: 1 page.
-- Session lifetime is closed: 30 days.
-- Verification-token lifetime is closed: 24 hours.
-- Reset-token lifetime is closed: 30 minutes.
-- FR-SET-01 is closed as name edit plus a name-initials avatar.
-- Transaction page sizes are closed: 10, 25, and 50, default 10.
-- Transaction search fields are closed: description only.
-- Session cookie is closed: `nabu_session` with `HttpOnly`, `Secure`, and `SameSite=Lax`.
-- Initial balance remains one-time and unchangeable. The accepted risk is recorded as R12.
+- Receipt image types are closed: JPG, JPEG, PNG, and WEBP.
+- PDF limits are closed: 5 MB and 1 page.
+- Dashboard week start is closed: weeks start on Sunday.
+- Display-name length is closed: no product maximum. The name is required and cannot be only spaces. Long names are truncated with an ellipsis in the UI.
+- Avatar initials are closed: first letter of the first two words, in capitals; one letter if the name has one word.
+- Capture and quota error copy is closed in FR-UI-03.
+- Repository visibility is closed: the repo is public, so GitHub Actions CI on standard runners is free.
 
 | ID | Type | Question | Why it matters |
 | --- | --- | --- | --- |
-| Q1 | Product TBD | Which receipt image MIME types are allowed? | FR-HOME-04 rejects unsupported file types; the allowed list is not yet decided. |
-| Q2 | Product TBD | Is there a PDF file-size limit in addition to the 1-page rule? | FR-HOME-04 currently decides page count only. |
-| Q3 | Product TBD | Which day starts a week when FR-DASH-05 splits the selected month into 4 to 5 week bars? | The chart cannot be implemented consistently until the week-start day is fixed. |
-| Q4 | Product TBD | What is the maximum display-name length? | FR-SET-01 validation depends on this limit. |
-| Q5 | Product TBD | What exact initials rule does the name avatar use? | FR-SET-01 shows initials, but the derivation rule is not yet decided. |
-| Q6 | Product TBD | What exact English error copy is shown for AI failure, OCR / empty PDF failure, no extracted transactions, oversize or over-length input, and quota exhaustion? | The UI must show an error and must not show remaining quota. |
-| Q7 | Technical verification | What are the current Groq organization limits on the project’s Limits page, and do they still match the published 10 RPM / 100 RPD / 8K TPM / 200K TPD figures? | Free-tier numbers must be verified during implementation, not assumed. |
-| Q8 | Technical verification | What Gmail SMTP host, port, TLS mode, and app-password rules apply to the sending account at setup time? | Email verification and reset depend on this check during implementation. |
-| Q9 | Technical verification | Will the GitHub repository be public or private, and does GitHub Free compute cover the planned CI load? | CI must stay at zero cost. |
-| Q10 | Technical verification | What Vercel Services beta limits, if any, apply beyond the Hobby plan table? | Services is required for the one-project deploy. |
-| Q11 | Technical verification | What are the PaddleOCR.js model download size and device-memory needs on supported browsers? | Receipt OCR must stay usable on the supported browser set. |
+| Q1 | Technical verification | What are the current Groq organization limits on the project’s Limits page, and do they still match the published 10 RPM / 100 RPD / 8K TPM / 200K TPD figures? | Free-tier numbers must be verified during implementation, not assumed. |
+| Q2 | Technical verification | What Gmail SMTP host, port, TLS mode, and app-password rules apply to the sending account at setup time? | Email verification and reset depend on this check during implementation. |
+| Q3 | Technical verification | What Vercel Services beta limits, if any, apply beyond the Hobby plan table? | Services is required for the one-project deploy. |
+| Q4 | Technical verification | What are the PaddleOCR.js model download size and device-memory needs on supported browsers? | Receipt OCR must stay usable on the supported browser set. |
 
 ---
 
